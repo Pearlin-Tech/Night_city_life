@@ -3,27 +3,35 @@ import {
   createNightSkyMaterial,
   createSkylineTowerMaterial,
 } from "../city/cityShaders";
-import { buildCozyStudioInterior } from "./roomInteriorBuilder";
+import {
+  buildCozyStudioInterior,
+  type HotspotId,
+} from "./roomInteriorBuilder";
 
+export type { HotspotId };
 export type StudioMode = "launch" | "guided" | "explore";
 
 export type RoomSceneOptions = {
   onReady?: () => void;
   onContextLost?: () => void;
-  onComputerFocusChange?: (focused: boolean) => void;
-  onInteractComputer?: () => void;
+  onActiveHotspotChange?: (hotspot: HotspotId | null) => void;
+  onInteractHotspot?: (hotspot: HotspotId) => void;
+  onTvPowerChange?: (on: boolean) => void;
   onPointerLockChange?: (locked: boolean) => void;
 };
 
 export type RoomSceneHandle = {
   setMode: (mode: StudioMode) => void;
   setProgress: (progress: number) => void;
+  setGuidedInteractive: (allowed: boolean) => void;
   setActive: (active: boolean) => void;
   setInputPaused: (paused: boolean) => void;
   setTouchMove: (x: number, y: number) => void;
   nudgeLook: (dx: number, dy: number) => void;
   requestPointerLock: () => void;
   releasePointerLock: () => void;
+  toggleTvPower: () => void;
+  petCat: () => void;
   dispose: () => void;
 };
 
@@ -192,7 +200,20 @@ const ROOM_OBSTACLES: AABB2D[] = [
 
 const PLAYER_EYE_Y = 1.56;
 const PLAYER_RADIUS = 0.34;
-const MONITOR_WORLD_POS = new THREE.Vector3(2.58, 1.06, -0.76);
+
+const HOTSPOT_ZONES: Array<{
+  id: HotspotId;
+  pos: THREE.Vector3;
+  maxDist: number;
+  minDot: number;
+}> = [
+  { id: "camera", pos: new THREE.Vector3(2.4, 0.82, -0.1), maxDist: 1.9, minDot: 0.48 },
+  { id: "computer", pos: new THREE.Vector3(2.58, 1.06, -0.76), maxDist: 2.35, minDot: 0.4 },
+  { id: "character", pos: new THREE.Vector3(1.7, 1.12, -0.78), maxDist: 2.1, minDot: 0.45 },
+  { id: "cat", pos: new THREE.Vector3(-0.9, 0.58, -2.84), maxDist: 2.35, minDot: 0.42 },
+  { id: "tv", pos: new THREE.Vector3(-3.84, 1.0, -1.75), maxDist: 2.45, minDot: 0.42 },
+  { id: "bookshelf", pos: new THREE.Vector3(-3.36, 1.2, -3.8), maxDist: 2.35, minDot: 0.42 },
+];
 
 function resolveRoomCollision(x: number, z: number): [number, number] {
   let nx = Math.min(2.72, Math.max(-3.65, x));
@@ -418,15 +439,17 @@ export function mountRoomPreviewScene(
   // Mode + First-Person Explore State (kept strictly out of React state)
   let currentMode: StudioMode = "launch";
   let inputPaused = false;
+  let guidedInteractiveAllowed = false;
   let progress = 0;
   let smoothedProgress = 0;
   let aspect = initialW / initialH;
-  let computerFocused = false;
+  let activeHotspot: HotspotId | null = null;
+  let tvPowerOn = true;
 
   // Player Explore rig centered nicely inside the studio facing desk/window/bed
   let playerX = -0.35;
   let playerZ = 2.05;
-  let playerYaw = -0.62; // slight diagonal right-forward toward bed + desk + skyline window
+  let playerYaw = -0.62;
   let playerPitch = -0.05;
   let velX = 0;
   let velZ = 0;
@@ -441,14 +464,15 @@ export function mountRoomPreviewScene(
   const pointerNdc = new THREE.Vector2(0, 0);
   const forwardVec = new THREE.Vector3();
   const rightVec = new THREE.Vector3();
-  const toMonVec = new THREE.Vector3();
+  const toHotspotVec = new THREE.Vector3();
+  const visitorPosVec = new THREE.Vector3();
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
 
-  const setComputerFocus = (next: boolean) => {
-    if (next !== computerFocused) {
-      computerFocused = next;
-      interior.setComputerHighlight(next);
-      options.onComputerFocusChange?.(next);
+  const setActiveHotspot = (next: HotspotId | null) => {
+    if (next !== activeHotspot) {
+      activeHotspot = next;
+      interior.setHighlightedHotspot(next);
+      options.onActiveHotspotChange?.(next);
     }
   };
 
@@ -456,6 +480,23 @@ export function mountRoomPreviewScene(
     if (document.pointerLockElement === renderer.domElement) {
       document.exitPointerLock?.();
     }
+  };
+
+  const performHotspotInteraction = (id: HotspotId) => {
+    if (id === "cat") {
+      interior.petCat();
+      options.onInteractHotspot?.("cat");
+      return;
+    }
+    if (id === "tv") {
+      tvPowerOn = !tvPowerOn;
+      interior.setTvPower(tvPowerOn);
+      options.onTvPowerChange?.(tvPowerOn);
+      options.onInteractHotspot?.("tv");
+      return;
+    }
+    exitLock();
+    options.onInteractHotspot?.(id);
   };
 
   const requestLock = () => {
@@ -482,24 +523,33 @@ export function mountRoomPreviewScene(
   };
 
   const onMouseMove = (e: MouseEvent) => {
-    if (currentMode !== "explore" || inputPaused) return;
-    if (pointerLocked) {
+    if (inputPaused) return;
+    if (currentMode === "explore" && pointerLocked) {
       playerYaw -= e.movementX * 0.0022;
       playerPitch = Math.max(-0.8, Math.min(0.72, playerPitch - e.movementY * 0.002));
       return;
     }
-    // Also support soft hover picking while cursor is free in Explore mode
-    const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width && rect.height) {
-      pointerNdc.set(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1,
-      );
+    if (currentMode === "explore" || (currentMode === "guided" && guidedInteractiveAllowed)) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        pointerNdc.set(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+      }
     }
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (currentMode !== "explore" || inputPaused) return;
+    if (inputPaused) return;
+    if (currentMode === "guided") {
+      if (guidedInteractiveAllowed && e.code === "KeyE" && activeHotspot) {
+        e.preventDefault();
+        performHotspotInteraction(activeHotspot);
+      }
+      return;
+    }
+    if (currentMode !== "explore") return;
     const code = e.code;
     if (
       code === "KeyW" ||
@@ -513,10 +563,9 @@ export function mountRoomPreviewScene(
     ) {
       keysDown.add(code);
       if (code.startsWith("Arrow")) e.preventDefault();
-    } else if (code === "KeyE" && computerFocused) {
+    } else if (code === "KeyE" && activeHotspot) {
       e.preventDefault();
-      exitLock();
-      options.onInteractComputer?.();
+      performHotspotInteraction(activeHotspot);
     }
   };
 
@@ -532,13 +581,11 @@ export function mountRoomPreviewScene(
     if (inputPaused) return;
     if (currentMode === "explore") {
       if (pointerLocked) {
-        if (computerFocused) {
-          exitLock();
-          options.onInteractComputer?.();
+        if (activeHotspot) {
+          performHotspotInteraction(activeHotspot);
         }
         return;
       }
-      // If unlocked in Explore mode: check if clicking directly on the monitor screen first, else lock pointer
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width && rect.height) {
         pointerNdc.set(
@@ -546,15 +593,15 @@ export function mountRoomPreviewScene(
           -((e.clientY - rect.top) / rect.height) * 2 + 1,
         );
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(interior.computerTargets, false);
-        if (hits.length > 0 && hits[0].distance <= 4.2) {
-          options.onInteractComputer?.();
+        const hits = raycaster.intersectObjects(interior.interactiveTargets, false);
+        const hitId = hits[0]?.object?.userData?.hotspotId as HotspotId | undefined;
+        if (hitId && hits[0].distance <= 4.4) {
+          performHotspotInteraction(hitId);
           return;
         }
       }
       requestLock();
-    } else if (currentMode === "guided") {
-      // Allow direct click on computer monitor in guided mode too
+    } else if (currentMode === "guided" && guidedInteractiveAllowed) {
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width && rect.height) {
         pointerNdc.set(
@@ -562,9 +609,10 @@ export function mountRoomPreviewScene(
           -((e.clientY - rect.top) / rect.height) * 2 + 1,
         );
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(interior.computerTargets, false);
-        if (hits.length > 0) {
-          options.onInteractComputer?.();
+        const hits = raycaster.intersectObjects(interior.interactiveTargets, false);
+        const hitId = hits[0]?.object?.userData?.hotspotId as HotspotId | undefined;
+        if (hitId) {
+          performHotspotInteraction(hitId);
         }
       }
     }
@@ -641,19 +689,33 @@ export function mountRoomPreviewScene(
       euler.set(playerPitch, playerYaw, 0, "YXZ");
       camera.quaternion.setFromEuler(euler);
 
-      // Raycast strictly against the computer monitor + check comfortable desk proximity
-      const activeNdc = pointerLocked ? centerNdc : pointerNdc;
-      raycaster.setFromCamera(activeNdc, camera);
-      const hits = raycaster.intersectObjects(interior.computerTargets, false);
-      const hitTarget = hits.length > 0 && hits[0].distance <= 3.4;
+      if (inputPaused) {
+        setActiveHotspot(null);
+      } else {
+        // Raycast strictly against tagged interactive hotspot targets; fallback to proximity zone
+        const activeNdc = pointerLocked ? centerNdc : pointerNdc;
+        raycaster.setFromCamera(activeNdc, camera);
+        const hits = raycaster.intersectObjects(interior.interactiveTargets, false);
+        let picked: HotspotId | null =
+          hits.length > 0 && hits[0].distance <= 3.8
+            ? ((hits[0].object.userData.hotspotId as HotspotId | undefined) ?? null)
+            : null;
 
-      toMonVec.subVectors(MONITOR_WORLD_POS, camera.position);
-      const flatDist = Math.hypot(toMonVec.x, toMonVec.z);
-      camera.getWorldDirection(forwardVec);
-      const facingDot = forwardVec.dot(toMonVec.normalize());
-      const nearComputer = flatDist <= 2.35 && facingDot >= 0.35;
-
-      setComputerFocus(hitTarget || nearComputer);
+        if (!picked) {
+          camera.getWorldDirection(forwardVec);
+          let bestScore = Infinity;
+          for (const zone of HOTSPOT_ZONES) {
+            toHotspotVec.subVectors(zone.pos, camera.position);
+            const dist = Math.hypot(toHotspotVec.x, toHotspotVec.z);
+            const facingDot = forwardVec.dot(toHotspotVec.normalize());
+            if (dist <= zone.maxDist && facingDot >= zone.minDot && dist < bestScore) {
+              bestScore = dist;
+              picked = zone.id;
+            }
+          }
+        }
+        setActiveHotspot(picked);
+      }
     } else {
       // "launch" or "guided" scroll camera
       const targetProgress = currentMode === "launch" ? 0.32 : progress;
@@ -675,16 +737,21 @@ export function mountRoomPreviewScene(
       camera.position.copy(camPos);
       camera.lookAt(camTarget);
 
-      if (currentMode === "guided" && !inputPaused) {
+      if (currentMode === "guided" && guidedInteractiveAllowed && !inputPaused) {
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(interior.computerTargets, false);
-        setComputerFocus(hits.length > 0);
+        const hits = raycaster.intersectObjects(interior.interactiveTargets, false);
+        const hitId =
+          hits.length > 0
+            ? ((hits[0].object.userData.hotspotId as HotspotId | undefined) ?? null)
+            : null;
+        setActiveHotspot(hitId);
       } else {
-        setComputerFocus(false);
+        setActiveHotspot(null);
       }
     }
 
-    interior.update(sec);
+    visitorPosVec.copy(camera.position);
+    interior.update(sec, currentMode === "explore" ? visitorPosVec : undefined);
     renderer.render(scene, camera);
   };
 
@@ -750,6 +817,9 @@ export function mountRoomPreviewScene(
     setProgress: (p: number) => {
       progress = clamp01(p);
     },
+    setGuidedInteractive: (allowed: boolean) => {
+      guidedInteractiveAllowed = allowed;
+    },
     setActive: (nextActive: boolean) => {
       active = nextActive;
       if (active && !rafId && !isDisposed) {
@@ -780,6 +850,14 @@ export function mountRoomPreviewScene(
     },
     requestPointerLock: requestLock,
     releasePointerLock: exitLock,
+    toggleTvPower: () => {
+      tvPowerOn = !tvPowerOn;
+      interior.setTvPower(tvPowerOn);
+      options.onTvPowerChange?.(tvPowerOn);
+    },
+    petCat: () => {
+      interior.petCat();
+    },
     dispose: () => {
       isDisposed = true;
       exitLock();

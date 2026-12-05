@@ -24,6 +24,14 @@ import {
   createWovenRugTextures,
 } from "./roomTextures";
 
+export type HotspotId =
+  | "computer"
+  | "camera"
+  | "cat"
+  | "tv"
+  | "bookshelf"
+  | "character";
+
 export type RoomInteriorOptions = {
   maxAnisotropy?: number;
   /** Render the outer front apartment brick wall & mullions (standalone /room preview uses true; city hero building omits since exterior facade already exists). */
@@ -34,9 +42,11 @@ export type RoomInteriorOptions = {
 
 export type RoomInteriorHandle = {
   group: THREE.Group;
-  computerTargets: THREE.Object3D[];
-  setComputerHighlight: (active: boolean) => void;
-  update: (sec: number) => void;
+  interactiveTargets: THREE.Object3D[];
+  setHighlightedHotspot: (id: HotspotId | null) => void;
+  setTvPower: (on: boolean) => void;
+  petCat: () => void;
+  update: (sec: number, visitorPos?: THREE.Vector3) => void;
 };
 
 /**
@@ -328,8 +338,8 @@ export function buildCozyStudioInterior(
   const smallSketchC = track(createWallSketchTexture(2));
 
   const bookshelf = buildDetailedBookshelf(track, walnutMat, foliageMat, smallSketchB);
-  bookshelf.position.set(-3.36, 0, -3.96);
-  roomGroup.add(bookshelf);
+  bookshelf.group.position.set(-3.36, 0, -3.96);
+  roomGroup.add(bookshelf.group);
 
   const duvetTex = track(createBeddingWeaveTexture([52, 58, 66], 612));
   duvetTex.repeat.set(3, 3);
@@ -477,9 +487,9 @@ export function buildCozyStudioInterior(
   // Left Wall: PlayStation 5 + DualSense + 50" OLED TV Media Station
   const tvTex = track(createTVScreenTexture());
   const psStation = buildPlayStationMediaStation(track, walnutMat, tvTex);
-  psStation.rotation.y = Math.PI * 0.5;
-  psStation.position.set(-3.84, 0, -1.75);
-  roomGroup.add(psStation);
+  psStation.group.rotation.y = Math.PI * 0.5;
+  psStation.group.position.set(-3.84, 0, -1.75);
+  roomGroup.add(psStation.group);
 
   const tvAmbientBounce = new THREE.PointLight(0x6da2f0, 4.6, 6.2, 1.3);
   tvAmbientBounce.position.set(-3.1, 1.15, -1.75);
@@ -584,15 +594,51 @@ export function buildCozyStudioInterior(
   loungeChair.add(loungePillow);
   roomGroup.add(loungeChair);
 
+  // Tag each interactable object group strictly once for fast targeted raycasting
+  const tagHotspot = (objs: THREE.Object3D[], id: HotspotId) => {
+    for (const o of objs) {
+      o.userData.hotspotId = id;
+    }
+    return objs;
+  };
+
+  const interactiveTargets = [
+    ...tagHotspot(workstation.computerTargets, "computer"),
+    ...tagHotspot(workstation.cameraTargets, "camera"),
+    ...tagHotspot(bedWithCat.catTargets, "cat"),
+    ...tagHotspot(psStation.tvTargets, "tv"),
+    ...tagHotspot(bookshelf.bookshelfTargets, "bookshelf"),
+    ...tagHotspot(pearlin.characterTargets, "character"),
+  ];
+
+  const setHighlightedHotspot = (activeId: HotspotId | null) => {
+    workstation.monitorScreenMat.emissiveIntensity =
+      activeId === "computer" ? 1.06 : 0.78;
+    workstation.setCameraHighlight(activeId === "camera");
+    bedWithCat.setCatHighlight(activeId === "cat");
+    psStation.setTvHighlight(activeId === "tv");
+    bookshelf.setBookshelfHighlight(activeId === "bookshelf");
+    pearlin.setHighlighted(activeId === "character");
+  };
+
   return {
     group: roomGroup,
-    computerTargets: workstation.computerTargets,
-    setComputerHighlight: (active: boolean) => {
-      workstation.monitorScreenMat.emissiveIntensity = active ? 1.05 : 0.78;
+    interactiveTargets,
+    setHighlightedHotspot,
+    setTvPower: (on: boolean) => {
+      psStation.setTvPower(on);
+      tvAmbientBounce.intensity = on ? 4.4 : 0;
     },
-    update: (sec: number) => {
+    petCat: () => {
+      bedWithCat.triggerPet();
+    },
+    update: (sec: number, visitorPos?: THREE.Vector3) => {
       pearlin.update(sec);
-      bedWithCat.updateCat(sec);
+      // Cat world position sits at (-0.9, 0.55, -2.84)
+      const yawOffset = visitorPos
+        ? Math.atan2(visitorPos.x - -0.9, visitorPos.z - -2.84)
+        : 0;
+      bedWithCat.updateCat(sec, yawOffset);
     },
   };
 }

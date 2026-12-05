@@ -201,8 +201,15 @@ Use references to study interaction and craft; do not copy identity, layout, or 
 
 ## Latest implementation report
 
-Antigravity reports that the first studio slice now has Launch, Guided, and Explore modes; bounded WASD/arrow movement; pointer-lock look; touch controls; and a working computer-to-Projects dialog. It also reports completing typecheck, lint, build, and headless Chrome checks at desktop/mobile sizes. These results have not yet been independently reviewed from the source checkout used for this README.
+The standalone `/room` studio exploration slice (`Night City Life`) runs inside a single Three.js WebGL renderer (`RoomPreviewCanvas`) with Launch, Guided tour (with Pause/Resume), and Explore modes; bounded `WASD` / Arrow movement; pointer-lock mouse look (`Escape` releases cursor); mobile/touch D-pad + drag look pad; `prefers-reduced-motion` static fallback; and six studio object interactions (`E` or Click when focused in Explore mode, or while paused/settled in Guided tour):
 
-The report says the room route uses one isolated WebGL renderer, a capped pixel ratio, bounded procedural texture sizes, and pauses rendering while offscreen. The reported 14 MB Chrome JS heap is not a measurement of total GPU/renderer memory, and physical Safari/macOS/iOS profiling remains open. Do not mark the combined city/room memory issue resolved until the transition is integrated and tested on Safari hardware.
+1. **Workstation Monitor → Projects:** Opens the keyboard-accessible workstation dialog (`CropDoctor`, `CosplayBook AI`, `DharaWatch`) with verified summaries, contributions, confirmed tech tags, and working repository/demo links.
+2. **Camera → Photography:** Opens the keyboard-accessible photography gallery (`ArrowLeft` / `ArrowRight`, Previous / Next, Close) with a clear empty state explaining `public/photography/` and `APPROVED_PHOTOGRAPHY` until approved photos are added.
+3. **Calico Cat (Miso) → Pet interaction:** Subtle idle breathing, ear twitch, blink, and tail sway; petting triggers a smooth turn/stretch/slow blink response plus an optional soft synthesized Web Audio purr strictly gated behind the HUD `Sound: Off / On` toggle (default Off).
+4. **OLED Television → Power toggle:** Switches between dark reflective glass off-state and a quiet original night-city ambient screen.
+5. **Studio Bookshelf → Skills:** Displays confirmed skills grouped by category and notes that a résumé PDF is pending placement in `public/`.
+6. **Seated Character → About:** Presents Pearlin Dadhania's confirmed biography, Nirma University integrated CSE + MBA context, and verified GitHub / LinkedIn links.
 
-**Current status:** The product direction is reset and the first functional studio slice is reported complete. Next, sync the implemented source into the project repository and review its visuals at the actual viewport. Prioritize a focused room-art pass—especially the character, desk/chair, bed, and window view—before adding Camera or Bookshelf interactions. Keep the Safari memory issue open until measured on the combined experience.
+The room route keeps one isolated WebGL renderer (`src/components/room/roomScene.ts`), clamps pixel ratio (`1.25 / 1.5`), uses bounded procedural canvas textures, and pauses offscreen rendering. Physical Safari/macOS/iOS GPU profiling remains open until the combined city/room transition is integrated and measured on Safari hardware.
+
+**Current status:** Studio exploration slice now includes all six coherent interactions, Pause/Resume for the Guided tour, and an explicit Sound Off default. Continue visual art polish and physical Safari verification before integrating the full city-to-room transition.

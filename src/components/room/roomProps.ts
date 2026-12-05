@@ -168,7 +168,13 @@ export function buildLayeredBedAndCat(
   duvetTex: THREE.Texture,
   sheetTex: THREE.Texture,
   calicoTex: THREE.Texture,
-): { group: THREE.Group; updateCat: (sec: number) => void } {
+): {
+  group: THREE.Group;
+  catTargets: THREE.Object3D[];
+  setCatHighlight: (active: boolean) => void;
+  triggerPet: () => void;
+  updateCat: (sec: number, visitorYawOffset?: number) => void;
+} {
   const group = new THREE.Group();
 
   const brassMat = track(
@@ -366,6 +372,7 @@ export function buildLayeredBedAndCat(
   // Perked pointed ears
   const earConeGeo = track(new THREE.ConeGeometry(0.028, 0.056, 6));
   const innerEarGeo = track(new THREE.ConeGeometry(0.016, 0.038, 6));
+  const catEyes: THREE.Mesh[] = [];
   for (const side of [-1, 1] as const) {
     const ear = new THREE.Mesh(earConeGeo, side === -1 ? catDarkMat : calicoMat);
     ear.position.set(side * 0.045, 0.068, 0.005);
@@ -384,6 +391,7 @@ export function buildLayeredBedAndCat(
       catEyeMat,
     );
     eye.position.set(side * 0.026, 0.006, 0.062);
+    catEyes.push(eye);
     catHeadGroup.add(eye);
   }
   catRoot.add(catHeadGroup);
@@ -406,12 +414,46 @@ export function buildLayeredBedAndCat(
 
   group.add(catRoot);
 
+  let petUntil = -1;
+  let lastSec = 0;
+
   return {
     group,
-    updateCat: (sec: number) => {
-      catBody.scale.set(0.9, 0.72 + Math.sin(sec * 1.4) * 0.022, 1.38);
-      tailPivot.rotation.y = Math.sin(sec * 0.9) * 0.08;
-      catHeadGroup.rotation.y = 0.25 + Math.sin(sec * 0.35) * 0.06;
+    catTargets: [catBody, catHead],
+    setCatHighlight: (active: boolean) => {
+      calicoMat.emissive.setHex(active ? 0x422a14 : 0x000000);
+      calicoMat.emissiveIntensity = active ? 0.35 : 0;
+    },
+    triggerPet: () => {
+      petUntil = lastSec + 2.8;
+    },
+    updateCat: (sec: number, visitorYawOffset = 0) => {
+      lastSec = sec;
+      const petRemaining = Math.max(0, petUntil - sec);
+      const petEnv =
+        petRemaining > 0 ? Math.sin(Math.min(1, petRemaining / 2.8) * Math.PI) : 0;
+
+      catBody.scale.set(
+        0.9,
+        0.72 + Math.sin(sec * 1.4) * 0.022 + petEnv * 0.065,
+        1.38 + petEnv * 0.08,
+      );
+      tailPivot.rotation.y =
+        Math.sin(sec * (petEnv > 0.05 ? 3.2 : 0.9)) * (0.08 + petEnv * 0.14);
+
+      const targetHeadYaw =
+        petEnv > 0.05
+          ? Math.max(-0.45, Math.min(0.65, visitorYawOffset))
+          : 0.25 + Math.sin(sec * 0.35) * 0.06;
+      catHeadGroup.rotation.y += (targetHeadYaw - catHeadGroup.rotation.y) * 0.1;
+      catHeadGroup.rotation.x = petEnv * -0.14;
+
+      const idleBlinkPhase = sec % 4.6;
+      const idleBlink = idleBlinkPhase > 4.44 ? 0.15 : 1.0;
+      const eyeScaleY = petEnv > 0.15 ? 0.25 : idleBlink;
+      for (const eye of catEyes) {
+        eye.scale.y = eyeScaleY;
+      }
     },
   };
 }
@@ -425,16 +467,23 @@ export function buildDetailedBookshelf(
   walnutMat: THREE.Material,
   foliageMat: THREE.Material,
   smallSketchTex: THREE.Texture,
-): THREE.Group {
+): {
+  group: THREE.Group;
+  bookshelfTargets: THREE.Object3D[];
+  setBookshelfHighlight: (active: boolean) => void;
+} {
   const group = new THREE.Group();
   const w = 1.42;
   const h = 2.28;
   const d = 0.38;
 
   // Backboard, crown trim, and vertical stiles
+  const backMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x261810, roughness: 0.92 }),
+  );
   const back = new THREE.Mesh(
     track(new THREE.BoxGeometry(w - 0.04, h - 0.06, 0.025)),
-    track(new THREE.MeshStandardMaterial({ color: 0x261810, roughness: 0.92 })),
+    backMat,
   );
   back.position.set(0, h * 0.5, -d * 0.5 + 0.015);
   group.add(back);
@@ -551,7 +600,27 @@ export function buildDetailedBookshelf(
     group.add(leaf);
   }
 
-  return group;
+  const shelfHit = new THREE.Mesh(
+    track(new THREE.BoxGeometry(w, h, d)),
+    track(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      }),
+    ),
+  );
+  shelfHit.position.set(0, h * 0.5, 0);
+  group.add(shelfHit);
+
+  return {
+    group,
+    bookshelfTargets: [shelfHit, back],
+    setBookshelfHighlight: (active: boolean) => {
+      backMat.emissive.setHex(active ? 0x452d14 : 0x000000);
+      backMat.emissiveIntensity = active ? 0.55 : 0;
+    },
+  };
 }
 
 /**
@@ -562,7 +631,12 @@ export function buildPlayStationMediaStation(
   track: TrackFn,
   walnutMat: THREE.Material,
   tvScreenTex: THREE.Texture,
-): THREE.Group {
+): {
+  group: THREE.Group;
+  tvTargets: THREE.Object3D[];
+  setTvPower: (on: boolean) => void;
+  setTvHighlight: (active: boolean) => void;
+} {
   const group = new THREE.Group();
 
   const whiteShellMat = track(
@@ -635,9 +709,22 @@ export function buildPlayStationMediaStation(
   tvNeck.position.set(0, 0.07, -0.02);
   tvGroup.add(tvNeck);
 
+  const tvPanelMat = track(
+    new THREE.MeshStandardMaterial({
+      map: tvScreenTex,
+      emissiveMap: tvScreenTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.72,
+      roughness: 0.14,
+      metalness: 0.12,
+    }),
+  );
+  const tvChassisMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x0d1016, roughness: 0.22, metalness: 0.35 }),
+  );
   const tvChassis = new THREE.Mesh(
     track(createBeveledPanelGeo(1.18, 0.67, 0.032, 0.012, 0.005)),
-    glossBlackMat,
+    tvChassisMat,
   );
   tvChassis.position.set(0, 0.42, 0);
   tvChassis.castShadow = true;
@@ -645,15 +732,7 @@ export function buildPlayStationMediaStation(
 
   const tvPanel = new THREE.Mesh(
     track(new THREE.PlaneGeometry(1.13, 0.63)),
-    track(
-      new THREE.MeshStandardMaterial({
-        map: tvScreenTex,
-        emissiveMap: tvScreenTex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.72,
-        roughness: 0.18,
-      }),
-    ),
+    tvPanelMat,
   );
   tvPanel.position.set(0, 0.42, 0.019);
   tvGroup.add(tvPanel);
@@ -726,7 +805,37 @@ export function buildPlayStationMediaStation(
   }
   group.add(padGroup);
 
-  return group;
+  let currentTvOn = true;
+  const applyTvState = (on: boolean, highlighted: boolean) => {
+    currentTvOn = on;
+    if (on) {
+      tvPanelMat.map = tvScreenTex;
+      tvPanelMat.emissiveMap = tvScreenTex;
+      tvPanelMat.color.setHex(0xffffff);
+      tvPanelMat.emissive.setHex(0xffffff);
+      tvPanelMat.emissiveIntensity = highlighted ? 0.92 : 0.68;
+      tvPanelMat.roughness = 0.14;
+      psGlowMat.color.setHex(0x5ea6ff);
+    } else {
+      tvPanelMat.map = null;
+      tvPanelMat.emissiveMap = null;
+      tvPanelMat.color.setHex(0x0a0e16);
+      tvPanelMat.emissive.setHex(highlighted ? 0x262f42 : 0x000000);
+      tvPanelMat.emissiveIntensity = highlighted ? 0.35 : 0;
+      tvPanelMat.roughness = 0.08;
+      psGlowMat.color.setHex(0x182130);
+    }
+    tvPanelMat.needsUpdate = true;
+    tvChassisMat.emissive.setHex(highlighted ? 0x2a2010 : 0x000000);
+    tvChassisMat.emissiveIntensity = highlighted ? 0.45 : 0;
+  };
+
+  return {
+    group,
+    tvTargets: [tvPanel, tvChassis],
+    setTvPower: (on: boolean) => applyTvState(on, false),
+    setTvHighlight: (active: boolean) => applyTvState(currentTvOn, active),
+  };
 }
 
 /**
@@ -741,7 +850,9 @@ export function buildWorkstationAndCamera(
   group: THREE.Group;
   deskLampLight: THREE.SpotLight;
   computerTargets: THREE.Object3D[];
+  cameraTargets: THREE.Object3D[];
   monitorScreenMat: THREE.MeshStandardMaterial;
+  setCameraHighlight: (active: boolean) => void;
 } {
   const group = new THREE.Group();
 
@@ -950,6 +1061,9 @@ export function buildWorkstationAndCamera(
   group.add(notebook);
 
   // --- PEARLIN'S HERO CAMERA (foreground right desk corner +0.68 Z & front-left spare lens body feel) ---
+  const cameraMetalMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.36, metalness: 0.72 }),
+  );
   const buildCameraUnit = (cx: number, cz: number, ry: number) => {
     const camGroup = new THREE.Group();
     camGroup.position.set(cx, deskY, cz);
@@ -957,21 +1071,19 @@ export function buildWorkstationAndCamera(
 
     const camBody = new THREE.Mesh(
       track(createBeveledPanelGeo(0.142, 0.094, 0.062, 0.014, 0.006)),
-      metalBlackMat,
+      cameraMetalMat,
     );
     camBody.position.y = 0.048;
     camBody.castShadow = true;
     camGroup.add(camBody);
 
-    // Sculpted pentaprism EVF housing on top
     const evf = new THREE.Mesh(
       track(createBeveledPanelGeo(0.056, 0.032, 0.054, 0.008, 0.004)),
-      metalBlackMat,
+      cameraMetalMat,
     );
     evf.position.set(0, 0.105, -0.005);
     camGroup.add(evf);
 
-    // Brushed aluminum top shutter/mode dials
     for (const dx of [-0.045, 0.044]) {
       const dial = new THREE.Mesh(
         track(new THREE.CylinderGeometry(0.015, 0.015, 0.014, 14)),
@@ -981,7 +1093,6 @@ export function buildWorkstationAndCamera(
       camGroup.add(dial);
     }
 
-    // Metal bayonet ring + multi-stage 50mm lens barrel + coated glass front optic
     const mountRing = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.038, 0.04, 0.016, 18)),
       aluminumMat,
@@ -992,7 +1103,7 @@ export function buildWorkstationAndCamera(
 
     const lensBarrel = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.036, 0.037, 0.088, 20)),
-      metalBlackMat,
+      cameraMetalMat,
     );
     lensBarrel.rotation.x = Math.PI * 0.5;
     lensBarrel.position.set(0.008, 0.046, 0.084);
@@ -1013,10 +1124,23 @@ export function buildWorkstationAndCamera(
     lensGlass.position.set(0.008, 0.046, 0.129);
     camGroup.add(lensGlass);
 
-    return camGroup;
+    const camHit = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.28, 0.22, 0.28)),
+      track(
+        new THREE.MeshBasicMaterial({
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        }),
+      ),
+    );
+    camHit.position.set(0, 0.07, 0.05);
+    camGroup.add(camHit);
+
+    return { camGroup, cameraTargets: [camHit, camBody, lensBarrel] };
   };
-  // Place primary hero camera right in foreground desk corner angled toward Pearlin & incoming scroll viewer!
-  group.add(buildCameraUnit(0.02, 0.68, -2.18));
+  const cameraRig = buildCameraUnit(0.02, 0.68, -2.18);
+  group.add(cameraRig.camGroup);
 
   // Articulated Architect Task Lamp on left back corner of desk (-0.64 Z)
   const lampGroup = new THREE.Group();
@@ -1080,7 +1204,12 @@ export function buildWorkstationAndCamera(
     group,
     deskLampLight,
     computerTargets: [monChassis, monScreen],
+    cameraTargets: cameraRig.cameraTargets,
     monitorScreenMat: monScreenMat,
+    setCameraHighlight: (active: boolean) => {
+      cameraMetalMat.emissive.setHex(active ? 0x6b4b1e : 0x000000);
+      cameraMetalMat.emissiveIntensity = active ? 0.65 : 0;
+    },
   };
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import type { RoomSceneHandle, StudioMode } from "./roomScene";
+import type { HotspotId, RoomSceneHandle, StudioMode } from "./roomScene";
 
 function canUseWebGL(): boolean {
   if (typeof window === "undefined") return false;
@@ -23,22 +23,26 @@ function canUseWebGL(): boolean {
 export function RoomPreviewCanvas({
   mode,
   progressRef,
+  guidedInteractive,
   inputPaused,
   sceneHandleRef,
   onWebGLStateChange,
   onSceneReady,
-  onComputerFocusChange,
-  onInteractComputer,
+  onActiveHotspotChange,
+  onInteractHotspot,
+  onTvPowerChange,
   onPointerLockChange,
 }: {
   mode: StudioMode;
   progressRef: MutableRefObject<number>;
+  guidedInteractive: boolean;
   inputPaused: boolean;
   sceneHandleRef: MutableRefObject<RoomSceneHandle | null>;
   onWebGLStateChange?: (active: boolean) => void;
   onSceneReady?: () => void;
-  onComputerFocusChange?: (focused: boolean) => void;
-  onInteractComputer?: () => void;
+  onActiveHotspotChange?: (id: HotspotId | null) => void;
+  onInteractHotspot?: (id: HotspotId) => void;
+  onTvPowerChange?: (on: boolean) => void;
   onPointerLockChange?: (locked: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -48,8 +52,9 @@ export function RoomPreviewCanvas({
   const callbacksRef = useRef({
     onWebGLStateChange,
     onSceneReady,
-    onComputerFocusChange,
-    onInteractComputer,
+    onActiveHotspotChange,
+    onInteractHotspot,
+    onTvPowerChange,
     onPointerLockChange,
   });
 
@@ -57,15 +62,17 @@ export function RoomPreviewCanvas({
     callbacksRef.current = {
       onWebGLStateChange,
       onSceneReady,
-      onComputerFocusChange,
-      onInteractComputer,
+      onActiveHotspotChange,
+      onInteractHotspot,
+      onTvPowerChange,
       onPointerLockChange,
     };
   }, [
     onWebGLStateChange,
     onSceneReady,
-    onComputerFocusChange,
-    onInteractComputer,
+    onActiveHotspotChange,
+    onInteractHotspot,
+    onTvPowerChange,
     onPointerLockChange,
   ]);
 
@@ -114,11 +121,14 @@ export function RoomPreviewCanvas({
             callbacksRef.current.onWebGLStateChange?.(false);
           }
         },
-        onComputerFocusChange: (focused) => {
-          if (!disposed) callbacksRef.current.onComputerFocusChange?.(focused);
+        onActiveHotspotChange: (hotspot) => {
+          if (!disposed) callbacksRef.current.onActiveHotspotChange?.(hotspot);
         },
-        onInteractComputer: () => {
-          if (!disposed) callbacksRef.current.onInteractComputer?.();
+        onInteractHotspot: (hotspot) => {
+          if (!disposed) callbacksRef.current.onInteractHotspot?.(hotspot);
+        },
+        onTvPowerChange: (on) => {
+          if (!disposed) callbacksRef.current.onTvPowerChange?.(on);
         },
         onPointerLockChange: (locked) => {
           if (!disposed) callbacksRef.current.onPointerLockChange?.(locked);
@@ -135,6 +145,7 @@ export function RoomPreviewCanvas({
 
       sceneHandleRef.current = sceneHandle;
       sceneHandle.setMode(mode);
+      sceneHandle.setGuidedInteractive(guidedInteractive);
       sceneHandle.setInputPaused(inputPaused);
       syncRaf = window.requestAnimationFrame(syncLoop);
 
@@ -177,6 +188,10 @@ export function RoomPreviewCanvas({
   useEffect(() => {
     sceneHandleRef.current?.setMode(mode);
   }, [mode, sceneHandleRef]);
+
+  useEffect(() => {
+    sceneHandleRef.current?.setGuidedInteractive(guidedInteractive);
+  }, [guidedInteractive, sceneHandleRef]);
 
   useEffect(() => {
     sceneHandleRef.current?.setInputPaused(inputPaused);

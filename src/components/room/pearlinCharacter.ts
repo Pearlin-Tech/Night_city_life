@@ -2,6 +2,8 @@ import * as THREE from "three";
 
 export type PearlinCharacterHandle = {
   group: THREE.Group;
+  characterTargets: THREE.Object3D[];
+  setHighlighted: (active: boolean) => void;
   update: (sec: number) => void;
 };
 
@@ -474,6 +476,11 @@ export function buildSeatedPearlinCharacter(
 
   return {
     group: root,
+    characterTargets: [torso, cranium],
+    setHighlighted: (active: boolean) => {
+      teeMat.emissive.setHex(active ? 0x2b2012 : 0x000000);
+      teeMat.emissiveIntensity = active ? 0.35 : 0;
+    },
     update: (sec: number) => {
       spineGroup.rotation.x = 0.14 + Math.sin(sec * 1.15) * 0.008;
       headGroup.rotation.y = -0.14 + Math.sin(sec * 0.42) * 0.03;

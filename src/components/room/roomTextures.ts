@@ -532,7 +532,7 @@ export function createDeskMonitorTexture(): THREE.CanvasTexture {
 }
 
 /**
- * PlayStation 5 Media Home Screen texture for the left-wall OLED TV above the console cabinet.
+ * Quiet original night-city screensaver for the OLED TV when powered on.
  */
 export function createTVScreenTexture(): THREE.CanvasTexture {
   const w = 512;
@@ -543,47 +543,58 @@ export function createTVScreenTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    const bg = ctx.createRadialGradient(260, 120, 24, 260, 144, 300);
-    bg.addColorStop(0, "#1c3358");
-    bg.addColorStop(0.55, "#0d172b");
-    bg.addColorStop(1, "#060a14");
-    ctx.fillStyle = bg;
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    sky.addColorStop(0, "#070c18");
+    sky.addColorStop(0.55, "#11223d");
+    sky.addColorStop(1, "#1e3759");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle console gold/blue light sweep ribbons
-    ctx.strokeStyle = "rgba(126, 178, 255, 0.28)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 220);
-    ctx.bezierCurveTo(150, 120, 320, 240, 512, 95);
-    ctx.stroke();
+    // Subtle crisp stars
+    const rand = makeRand(904);
+    ctx.fillStyle = "rgba(218, 232, 255, 0.72)";
+    for (let i = 0; i < 42; i++) {
+      ctx.fillRect(rand() * w, rand() * (h * 0.45), 1.5, 1.5);
+    }
 
-    // Game tile strip along top-left
-    const tiles = ["#2e4c7d", "#8c3b2e", "#2b5c4d", "#4c3b73", "#324158"];
-    tiles.forEach((col, i) => {
-      const x = 32 + i * 74;
-      const active = i === 1;
-      ctx.fillStyle = col;
-      ctx.fillRect(x, active ? 32 : 38, active ? 66 : 56, active ? 66 : 56);
-      if (active) {
-        ctx.strokeStyle = "#f4f1ea";
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(x - 2, 30, 70, 70);
+    // Quiet minimalist distant city silhouette across river horizon
+    const heights = [38, 62, 48, 86, 54, 96, 44, 72, 58, 84, 46, 66, 42];
+    const colW = w / heights.length;
+    heights.forEach((bh, idx) => {
+      const bx = idx * colW;
+      const by = h * 0.66 - bh;
+      ctx.fillStyle = idx % 2 === 0 ? "#0a1120" : "#0e172a";
+      ctx.fillRect(bx, by, colW - 2, bh);
+
+      for (let wy = by + 8; wy < h * 0.65 - 6; wy += 9) {
+        for (let wx = bx + 5; wx < bx + colW - 7; wx += 8) {
+          if (rand() < 0.28) {
+            ctx.fillStyle =
+              rand() < 0.7
+                ? "rgba(244, 190, 102, 0.72)"
+                : "rgba(156, 198, 245, 0.62)";
+            ctx.fillRect(wx, wy, 4, 4);
+          }
+        }
       }
     });
 
-    // Featured twilight drive / open-world key art focus banner
-    ctx.fillStyle = "rgba(244, 241, 234, 0.9)";
-    ctx.fillRect(34, 148, 164, 16);
-    ctx.fillStyle = "rgba(164, 190, 230, 0.55)";
-    ctx.fillRect(34, 174, 224, 8);
-    ctx.fillRect(34, 188, 178, 8);
+    // Dark reflecting river lower band with soft vertical light streaks
+    const river = ctx.createLinearGradient(0, h * 0.66, 0, h);
+    river.addColorStop(0, "#0b1629");
+    river.addColorStop(1, "#050912");
+    ctx.fillStyle = river;
+    ctx.fillRect(0, h * 0.66, w, h * 0.34);
 
-    // Play action pill
-    ctx.fillStyle = "#f4f1ea";
-    ctx.fillRect(34, 214, 92, 26);
-    ctx.fillStyle = "#0e1522";
-    ctx.fillRect(54, 224, 52, 6);
+    for (let r = 0; r < 28; r++) {
+      const rx = 24 + r * 17;
+      const ry = h * 0.68 + rand() * 54;
+      ctx.fillStyle =
+        r % 3 === 0
+          ? "rgba(244, 190, 102, 0.28)"
+          : "rgba(130, 178, 238, 0.22)";
+      ctx.fillRect(rx, ry, 8 + rand() * 14, 2);
+    }
   }
 
   return finalizeTex(canvas, true, false);

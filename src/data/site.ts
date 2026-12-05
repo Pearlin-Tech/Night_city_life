@@ -2,6 +2,7 @@ export type VerifiedProject = {
   slug: string;
   title: string;
   role: string;
+  stack: readonly string[];
   summary: string;
   statusNote: string;
   repoUrl?: string;
@@ -13,8 +14,9 @@ export const VERIFIED_PROJECTS: readonly VerifiedProject[] = [
     slug: "cropdoctor",
     title: "CropDoctor",
     role: "Core product frontend & UI workflows",
+    stack: ["Frontend UI", "Web App"],
     summary:
-      "Agricultural diagnostic web interface; Pearlin built the core product experience while teammates handled the landing page and settings menu.",
+      "Agricultural diagnostic web interface; Pearlin built the core product experience while collaborators handled the landing page and settings menu.",
     statusNote: "Public GitHub repository & live demo available.",
     repoUrl: "https://github.com/Pearlin-Tech/CROPOCTOR",
     demoUrl: "https://cropoctor.vercel.app/",
@@ -23,10 +25,11 @@ export const VERIFIED_PROJECTS: readonly VerifiedProject[] = [
     slug: "cosplaybook-ai",
     title: "CosplayBook AI",
     role: "Sole developer & UI builder",
+    stack: ["Storefront UI", "Customer / Vendor / Admin Flows"],
     summary:
-      "Custom apparel storefront built end-to-end by Pearlin featuring customer, vendor, and admin workflows.",
+      "Custom apparel storefront built end-to-end by Pearlin featuring customer, vendor, and admin views.",
     statusNote:
-      "Public GitHub repository & Netlify deployment available (review demo/sample flows directly).",
+      "Public GitHub repository & Netlify deployment available (sample/demo flows).",
     repoUrl: "https://github.com/Pearlin-Tech/CosplayBook-Ai",
     demoUrl: "https://cosplaybook-ai.netlify.app/",
   },
@@ -34,11 +37,59 @@ export const VERIFIED_PROJECTS: readonly VerifiedProject[] = [
     slug: "dharawatch",
     title: "DharaWatch",
     role: "Team contributor — UI & core frontend views",
+    stack: ["UI Design", "Frontend Views"],
     summary:
       "Collaborative web project where Pearlin implemented the UI and majority of frontend screens, while comparison and AI features were built by collaborators.",
     statusNote: "Repository and deployment URLs pending final confirmation.",
   },
 ] as const;
+
+export type ConfirmedSkillGroup = {
+  category: string;
+  items: readonly string[];
+  note: string;
+};
+
+export const CONFIRMED_SKILLS: readonly ConfirmedSkillGroup[] = [
+  {
+    category: "Frontend Development",
+    items: ["React", "Next.js (App Router)", "TypeScript", "HTML & Modern CSS"],
+    note: "Applied in CropDoctor, CosplayBook AI, DharaWatch, and this studio build.",
+  },
+  {
+    category: "UI / UX & Product Thinking",
+    items: [
+      "User-first problem framing",
+      "Information hierarchy & flow clarity",
+      "Accessible overlays & keyboard support",
+    ],
+    note: "Bridging user needs cleanly between product strategy and browser execution.",
+  },
+  {
+    category: "Interactive 3D & Motion",
+    items: ["Three.js", "GLSL Shaders", "GSAP & ScrollTrigger"],
+    note: "Used to build single-renderer WebGL scenes with constrained memory overhead.",
+  },
+] as const;
+
+export type ApprovedPhoto = {
+  id: string;
+  src: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
+};
+
+export const APPROVED_PHOTOGRAPHY: readonly ApprovedPhoto[] = [] as const;
+
+export const PEARLIN_ABOUT = {
+  name: "Pearlin Dadhania",
+  role: "Product-minded frontend developer & UI/UX designer",
+  education: "Integrated CSE + MBA student at Nirma University",
+  summary:
+    "Pearlin Dadhania focuses on turning user needs into clear interfaces and useful digital products—combining product thinking, UI/UX craft, frontend implementation, and visual storytelling through photography.",
+} as const;
 
 export const STUDIO_SLICE_META = {
   projectTitle: "Night City Life",
