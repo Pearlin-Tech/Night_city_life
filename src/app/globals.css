@@ -718,3 +718,94 @@ a {
     font-size: 1.0625rem;
   }
 }
+
+/* Dedicated Standalone Room Preview Route (/room) */
+.room-preview-sequence[data-enhanced="true"] {
+  height: 520svh;
+}
+
+.room-webgl-layer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 100svh;
+}
+
+.room-hud {
+  gap: 0.75rem;
+  justify-content: space-between;
+  inset-inline: clamp(1rem, 3vw, 2.25rem);
+}
+
+.room-back-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 0.9rem;
+  border-radius: 999px;
+  background-color: rgba(5, 9, 20, 0.54);
+  border: 1px solid rgba(214, 226, 245, 0.16);
+  backdrop-filter: blur(6px);
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: color 150ms var(--ease-ui), border-color 150ms var(--ease-ui);
+}
+
+.room-back-pill:hover {
+  color: var(--ink-primary);
+  border-color: var(--hairline-strong);
+}
+
+.room-progress-fill {
+  transform: scaleX(var(--room-progress, 0.06));
+}
+
+.room-narrative {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.room-corner-caption {
+  position: absolute;
+  top: clamp(4.2rem, 8svh, 5.25rem);
+  left: clamp(1rem, 3vw, 2.25rem);
+  max-width: 24rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    to bottom right,
+    rgba(6, 11, 22, 0.72),
+    rgba(6, 11, 22, 0.42)
+  );
+  border: 1px solid rgba(214, 226, 245, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.room-corner-caption__kicker {
+  margin: 0 0 0.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber-warm);
+}
+
+.room-corner-caption__title {
+  margin: 0;
+  font-family: var(--font-display), serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  line-height: 1.15;
+  font-weight: 400;
+  color: var(--ink-primary);
+}
+
+.room-preview-sequence .scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.75rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 3;
+}

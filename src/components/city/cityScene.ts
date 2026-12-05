@@ -1389,6 +1389,11 @@ export function mountCityScene(
     { x: 64, z: -248, w: 24, h: 96, d: 22, mat: shaderBronzeTower, crown: "artdeco" },
     { x: 92, z: -242, w: 22, h: 88, d: 22, mat: shaderGlassCool, crown: "modern" },
     { x: 122, z: -250, w: 24, h: 82, d: 22, mat: shaderGlassWarm, crown: "terrace" },
+    // East-side skyline towers visible looking through Pearlin's apartment picture window
+    { x: 112, z: -124, w: 20, h: 72, d: 20, mat: shaderGlassWarm, crown: "modern" },
+    { x: 118, z: -98, w: 22, h: 88, d: 20, mat: shaderLimestoneArtDeco, crown: "artdeco" },
+    { x: 114, z: -72, w: 20, h: 76, d: 20, mat: shaderGlassCool, crown: "modern" },
+    { x: 126, z: -48, w: 22, h: 68, d: 20, mat: shaderBronzeTower, crown: "terrace" },
   ];
 
   for (const spec of skylineTowers) {
@@ -1523,9 +1528,9 @@ export function mountCityScene(
     { t: 0.54, pos: new THREE.Vector3(1.6, 20.8, -48.0), target: new THREE.Vector3(2.4, 18.8, -110.0), fov: 42 },
     { t: 0.72, pos: new THREE.Vector3(3.1, 18.2, -67.5), target: new THREE.Vector3(3.55, 17.5, -86.0), fov: 41 },
     { t: 0.82, pos: new THREE.Vector3(3.6, 16.65, -77.6), target: new THREE.Vector3(3.6, 16.45, -90.0), fov: 40 },
-    { t: 0.875, pos: new THREE.Vector3(3.6, 16.55, -84.0), target: new THREE.Vector3(3.35, 16.25, -94.0), fov: 42 },
-    { t: 0.94, pos: new THREE.Vector3(2.65, 16.45, -88.1), target: new THREE.Vector3(3.8, 16.05, -94.8), fov: 46 },
-    { t: 1.0, pos: new THREE.Vector3(2.4, 16.4, -88.5), target: new THREE.Vector3(3.85, 16.0, -94.8), fov: 47 },
+    { t: 0.875, pos: new THREE.Vector3(3.6, 16.55, -84.0), target: new THREE.Vector3(3.55, 16.3, -91.5), fov: 43 },
+    { t: 0.94, pos: new THREE.Vector3(3.85, 16.44, -87.4), target: new THREE.Vector3(5.05, 16.05, -92.6), fov: 45 },
+    { t: 1.0, pos: new THREE.Vector3(3.98, 16.38, -89.37), target: new THREE.Vector3(6.01, 15.85, -93.0), fov: 46 },
   ];
 
   const evaluateCamera = (

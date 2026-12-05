@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { OpeningSequence } from "@/components/city/OpeningSequence";
 import { SITE_META } from "@/data/site";
 
@@ -49,10 +50,13 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div>
+            <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap" }}>
               <a href="#city-opening" className="back-to-skyline">
                 Return to the opening view
               </a>
+              <Link href="/room" className="back-to-skyline">
+                Standalone room preview
+              </Link>
             </div>
           </aside>
         </div>
