@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import {
+  createAnimatedRiverMaterial,
+  createNightSkyMaterial,
+  createSkylineTowerMaterial,
+} from "./cityShaders";
+import {
   createAvenueRoadTextures,
   createBrickApartmentTextures,
   createGlassTowerTextures,
@@ -145,7 +150,7 @@ export function mountCityScene(
   const initialHeight = Math.max(container.clientHeight, 1);
 
   renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio || 1, isLowMemory ? 1.5 : 2),
+    Math.min(window.devicePixelRatio || 1, isLowMemory ? 1.25 : 1.5),
   );
   renderer.setSize(initialWidth, initialHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -160,7 +165,7 @@ export function mountCityScene(
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG_HEX);
-  scene.fog = new THREE.FogExp2(FOG_HEX, 0.0021);
+  scene.fog = new THREE.FogExp2(FOG_HEX, 0.0017);
 
   // Night-sky & urban horizon PMREM reflections for physically plausible pavement, glazing & vehicles
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -175,7 +180,7 @@ export function mountCityScene(
     46,
     initialWidth / initialHeight,
     0.15,
-    380,
+    460,
   );
 
   // Balanced nocturnal NYC illumination: cool skyline ambient + shadow-casting moon/city key
@@ -201,85 +206,67 @@ export function mountCityScene(
 
   let isDisposed = false;
   let isReadyNotified = false;
-  let hasLoadError = false;
   const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
-  const manager = new THREE.LoadingManager();
-  manager.onLoad = () => {
-    if (isDisposed || hasLoadError || isReadyNotified) return;
-    isReadyNotified = true;
-    renderFrame(performance.now());
-    options.onReady?.();
-  };
-  manager.onError = () => {
-    hasLoadError = true;
-    if (!isDisposed) {
-      options.onContextLost?.();
-    }
-  };
-
-  const textureLoader = new THREE.TextureLoader(manager);
-  const skylineTex = track(textureLoader.load("/images/nyc-skyline-river.webp"));
-  skylineTex.colorSpace = THREE.SRGBColorSpace;
-  skylineTex.anisotropy = maxAnisotropy;
-
-  // 1. Distant High-Resolution NYC Skyline & River Panorama Backdrop (z = -245)
-  const backdropPlane = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(435, 244)),
-    track(new THREE.MeshBasicMaterial({ map: skylineTex, fog: false })),
+  // 1. Resolution-Independent GLSL Night Sky Dome (zero raster stretch or pixelation)
+  const skyMat = track(createNightSkyMaterial());
+  const skyBackdrop = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(580, 310)),
+    skyMat,
   );
-  backdropPlane.position.set(0, 48, -245);
-  scene.add(backdropPlane);
+  skyBackdrop.position.set(0, 82, -315);
+  scene.add(skyBackdrop);
 
-  // Restrained upper-sky stars
-  const starCount = isLowMemory ? 80 : 130;
-  const starPositions = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i++) {
-    const a = ((i * 73 + 19) % 101) / 100;
-    const b = ((i * 37 + 53) % 97) / 96;
-    starPositions[i * 3] = -145 + a * 290;
-    starPositions[i * 3 + 1] = 56 + b * 68;
-    starPositions[i * 3 + 2] = -238;
-  }
-  const starGeo = track(new THREE.BufferGeometry());
-  starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-  scene.add(
-    new THREE.Points(
-      starGeo,
-      track(
-        new THREE.PointsMaterial({
-          color: 0xd0e2ff,
-          size: 0.42,
-          transparent: true,
-          opacity: 0.48,
-          fog: false,
-        }),
-      ),
-    ),
-  );
-
-  // 2. Real 3D Reflective River + Illuminated Suspension Bridge Span (z = -100 to -195)
-  const riverMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x0b1a2e,
-      roughness: 0.14,
-      metalness: 0.82,
-    }),
-  );
+  // 2. Live Animated 3D GLSL River + Bulkhead Esplanade + Detailed Suspension Bridge (z = -126 to -235)
+  const riverMat = track(createAnimatedRiverMaterial());
   const riverMesh = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(340, 120)),
+    track(new THREE.PlaneGeometry(520, 128)),
     riverMat,
   );
   riverMesh.rotation.x = -Math.PI * 0.5;
-  riverMesh.position.set(0, -0.7, -148);
+  riverMesh.position.set(0, -0.68, -188);
   scene.add(riverMesh);
 
-  const waterfrontEdgeWall = new THREE.Mesh(
-    track(new THREE.BoxGeometry(190, 1.8, 12)),
-    track(new THREE.MeshStandardMaterial({ color: 0x1e2533, roughness: 0.85 })),
+  // Near-shore granite bulkhead promenade (z = -126) & rhythmic warm esplanade bollards
+  const bulkheadMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x202836, roughness: 0.84 }),
   );
-  waterfrontEdgeWall.position.set(0, 0.05, -130);
+  const waterfrontEdgeWall = new THREE.Mesh(
+    track(new THREE.BoxGeometry(240, 1.9, 10)),
+    bulkheadMat,
+  );
+  waterfrontEdgeWall.position.set(0, 0.05, -127);
   scene.add(waterfrontEdgeWall);
+
+  const esplanadeCoping = new THREE.Mesh(
+    track(new THREE.BoxGeometry(240, 0.22, 0.9)),
+    track(new THREE.MeshStandardMaterial({ color: 0x3b465a, roughness: 0.75 })),
+  );
+  esplanadeCoping.position.set(0, 1.05, -122.4);
+  scene.add(esplanadeCoping);
+
+  const esplanadePostGeo = track(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 6));
+  const esplanadeLampGeo = track(new THREE.SphereGeometry(0.14, 8, 8));
+  const esplanadeLampMat = track(new THREE.MeshBasicMaterial({ color: 0xf4c878 }));
+  const esplanadePostMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.5, metalness: 0.7 }),
+  );
+  for (let ex = -96; ex <= 96; ex += 12) {
+    const post = new THREE.Mesh(esplanadePostGeo, esplanadePostMat);
+    post.position.set(ex, 1.85, -122.4);
+    scene.add(post);
+    const globe = new THREE.Mesh(esplanadeLampGeo, esplanadeLampMat);
+    globe.position.set(ex, 2.65, -122.4);
+    scene.add(globe);
+  }
+
+  // Far-shore illuminated Manhattan/Waterfront seawall ground (z = -205 .. -305)
+  const farShorePlinth = new THREE.Mesh(
+    track(new THREE.BoxGeometry(440, 3.0, 108)),
+    track(new THREE.MeshStandardMaterial({ color: 0x121926, roughness: 0.88 })),
+  );
+  farShorePlinth.position.set(0, 0.4, -256);
+  scene.add(farShorePlinth);
 
   // Continuous dark urban plaza ground behind main intersection so side-street corners & flanking lots stay grounded
   const plazaGround = new THREE.Mesh(
@@ -291,56 +278,124 @@ export function mountCityScene(
   plazaGround.receiveShadow = true;
   scene.add(plazaGround);
 
-  // Twin-pier Gothic/suspension Manhattan bridge spanning across the left river channel
+  // Twin-pier steel suspension bridge spanning the left-center river channel (aligned to z = -168)
   const bridgeGroup = new THREE.Group();
+  const bridgeZ = -168;
   const bridgeMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x1c273b, roughness: 0.72 }),
+    new THREE.MeshStandardMaterial({ color: 0x1f2b42, roughness: 0.58, metalness: 0.55 }),
   );
   const bridgeDeck = new THREE.Mesh(
-    track(new THREE.BoxGeometry(118, 0.9, 2.8)),
+    track(new THREE.BoxGeometry(128, 1.1, 3.4)),
     bridgeMat,
   );
-  bridgeDeck.position.set(-46, 7.6, -154);
+  bridgeDeck.position.set(-52, 8.2, bridgeZ);
   bridgeGroup.add(bridgeDeck);
 
-  for (const bx of [-74, -30]) {
-    for (const pz of [-152.9, -155.1]) {
-      const pier = new THREE.Mesh(
-        track(new THREE.BoxGeometry(1.1, 22, 0.9)),
-        bridgeMat,
-      );
-      pier.position.set(bx, 11, pz);
+  const bridgePierGeo = track(new THREE.BoxGeometry(1.15, 25.5, 1.0));
+  const bridgeFootingGeo = track(new THREE.BoxGeometry(5.2, 2.2, 5.4));
+  const bridgeCrossBeamGeo = track(new THREE.BoxGeometry(1.1, 1.3, 4.2));
+  const pierBeaconMat = track(new THREE.MeshBasicMaterial({ color: 0xd4e6ff }));
+  const pierBeaconGeo = track(new THREE.SphereGeometry(0.26, 8, 8));
+
+  for (const bx of [-80, -24]) {
+    const footing = new THREE.Mesh(bridgeFootingGeo, bulkheadMat);
+    footing.position.set(bx, 0.2, bridgeZ);
+    bridgeGroup.add(footing);
+
+    for (const pz of [bridgeZ - 1.35, bridgeZ + 1.35]) {
+      const pier = new THREE.Mesh(bridgePierGeo, bridgeMat);
+      pier.position.set(bx, 12.8, pz);
       bridgeGroup.add(pier);
     }
-    const crossTop = new THREE.Mesh(
-      track(new THREE.BoxGeometry(1.1, 1.2, 3.2)),
-      bridgeMat,
-    );
-    crossTop.position.set(bx, 20.8, -154);
-    bridgeGroup.add(crossTop);
+    for (const cy of [15.5, 24.4]) {
+      const cross = new THREE.Mesh(bridgeCrossBeamGeo, bridgeMat);
+      cross.position.set(bx, cy, bridgeZ);
+      bridgeGroup.add(cross);
+    }
+    const beacon = new THREE.Mesh(pierBeaconGeo, pierBeaconMat);
+    beacon.position.set(bx, 26.0, bridgeZ);
+    bridgeGroup.add(beacon);
   }
 
-  // Graceful catenary suspension cable spanning between piers
-  const cableCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-74, 21.2, -153.0),
-    new THREE.Vector3(-52, 10.2, -153.0),
-    new THREE.Vector3(-30, 21.2, -153.0),
-  );
-  bridgeGroup.add(
-    new THREE.Mesh(
-      track(new THREE.TubeGeometry(cableCurve, 20, 0.22, 6, false)),
-      bridgeMat,
-    ),
-  );
+  // Parabolic suspension cables & pooled vertical suspender cables along both trusses
+  const warmBeadMat = track(new THREE.MeshBasicMaterial({ color: 0xf4c272 }));
+  const suspenderGeo = track(new THREE.CylinderGeometry(0.05, 0.05, 1, 4));
+  const beadGeo = track(new THREE.BoxGeometry(0.38, 0.28, 0.38));
 
-  const warmBeadMat = track(new THREE.MeshBasicMaterial({ color: 0xf4bd6e }));
-  for (let i = 0; i < 24; i++) {
-    const bead = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.42, 0.32, 0.42)),
-      warmBeadMat,
+  for (const cz of [bridgeZ - 1.35, bridgeZ + 1.35]) {
+    const cableCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-80, 25.0, cz),
+      new THREE.Vector3(-52, 11.4, cz),
+      new THREE.Vector3(-24, 25.0, cz),
     );
-    bead.position.set(-98 + i * 4.8, 8.3, -152.4);
+    bridgeGroup.add(
+      new THREE.Mesh(
+        track(new THREE.TubeGeometry(cableCurve, 24, 0.22, 6, false)),
+        bridgeMat,
+      ),
+    );
+    // Outer approach cables
+    for (const [x1, x2] of [
+      [-114, -80],
+      [-24, 10],
+    ]) {
+      const startY = x1 === -114 ? 8.6 : 25.0;
+      const endY = x1 === -114 ? 25.0 : 8.6;
+      const approachCurve = new THREE.LineCurve3(
+        new THREE.Vector3(x1, startY, cz),
+        new THREE.Vector3(x2, endY, cz),
+      );
+      bridgeGroup.add(
+        new THREE.Mesh(
+          track(new THREE.TubeGeometry(approachCurve, 6, 0.16, 5, false)),
+          bridgeMat,
+        ),
+      );
+    }
+
+    // Vertical suspender hangers between towers (-76 .. -28)
+    for (let sx = -76; sx <= -28; sx += 4.8) {
+      const spanT = (sx + 80) / 56;
+      const pnt = cableCurve.getPoint(spanT);
+      const hangerH = Math.max(0.6, pnt.y - 8.6);
+      const hanger = new THREE.Mesh(suspenderGeo, bridgeMat);
+      hanger.scale.y = hangerH;
+      hanger.position.set(sx, 8.6 + hangerH * 0.5, cz);
+      bridgeGroup.add(hanger);
+
+      if (cz > bridgeZ) {
+        const cableLamp = new THREE.Mesh(beadGeo, warmBeadMat);
+        cableLamp.scale.setScalar(0.8);
+        cableLamp.position.set(sx, pnt.y + 0.2, cz);
+        bridgeGroup.add(cableLamp);
+      }
+    }
+  }
+
+  // Deck streetlights & subtle moving bridge vehicle light glints
+  for (let i = 0; i < 28; i++) {
+    const bead = new THREE.Mesh(beadGeo, warmBeadMat);
+    bead.position.set(-112 + i * 4.4, 9.0, bridgeZ + 1.45);
     bridgeGroup.add(bead);
+  }
+  const bridgeCarGlints: Array<{ mesh: THREE.Mesh; offset: number; speed: number; dir: 1 | -1 }> = [];
+  const bridgeCarHeadMat = track(new THREE.MeshBasicMaterial({ color: 0xf6e6c4 }));
+  const bridgeCarTailMat = track(new THREE.MeshBasicMaterial({ color: 0xe64c42 }));
+  const bridgeCarGeo = track(new THREE.BoxGeometry(0.95, 0.34, 0.42));
+  for (let i = 0; i < 6; i++) {
+    const dir = i % 2 === 0 ? 1 : -1;
+    const carGlint = new THREE.Mesh(
+      bridgeCarGeo,
+      dir > 0 ? bridgeCarHeadMat : bridgeCarTailMat,
+    );
+    carGlint.position.set(-52, 8.95, bridgeZ + (dir > 0 ? 0.65 : -0.65));
+    bridgeGroup.add(carGlint);
+    bridgeCarGlints.push({
+      mesh: carGlint,
+      offset: i / 6,
+      speed: 0.055 + (i % 3) * 0.012,
+      dir,
+    });
   }
   scene.add(bridgeGroup);
 
@@ -463,17 +518,20 @@ export function mountCityScene(
   avenueApproach.receiveShadow = true;
   scene.add(avenueApproach);
 
+  const cloneTexSet = (src: typeof roadTexMain, ry: number) => {
+    const map = track(src.map.clone());
+    const roughnessMap = track(src.roughnessMap.clone());
+    const bumpMap = track(src.bumpMap.clone());
+    for (const tex of [map, roughnessMap, bumpMap]) {
+      tex.anisotropy = maxAnisotropy;
+      tex.repeat.set(1, ry);
+      tex.needsUpdate = true;
+    }
+    return { map, roughnessMap, bumpMap };
+  };
+
   // Smooth open continuing waterfront avenue beyond z = -64 passing LEFT of hero corner building (x = -5.4)
-  const roadTexCont = createAvenueRoadTextures();
-  for (const tex of [
-    roadTexCont.map,
-    roadTexCont.roughnessMap,
-    roadTexCont.bumpMap,
-  ]) {
-    track(tex);
-    tex.anisotropy = maxAnisotropy;
-    tex.repeat.set(1, 4.2);
-  }
+  const roadTexCont = cloneTexSet(roadTexMain, 4.2);
   const contRoadMesh = new THREE.Mesh(
     track(new THREE.PlaneGeometry(13.2, 62)),
     track(
@@ -493,16 +551,7 @@ export function mountCityScene(
   scene.add(contRoadMesh);
 
   // Broad Open Intersection Plaza Box & Visible Left / Right Cross Streets (z = -48 .. -64)
-  const crossRoadTex = createAvenueRoadTextures();
-  for (const tex of [
-    crossRoadTex.map,
-    crossRoadTex.roughnessMap,
-    crossRoadTex.bumpMap,
-  ]) {
-    track(tex);
-    tex.anisotropy = maxAnisotropy;
-    tex.repeat.set(1, 11);
-  }
+  const crossRoadTex = cloneTexSet(roadTexMain, 11);
   const crossRoadMat = track(
     new THREE.MeshStandardMaterial({
       map: crossRoadTex.map,
@@ -1061,6 +1110,15 @@ export function mountCityScene(
   const darkMetalTrimMat = track(
     new THREE.MeshStandardMaterial({ color: 0x161c26, roughness: 0.45, metalness: 0.65 }),
   );
+  const waterTowerWoodMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x3b2f2a, roughness: 0.86 }),
+  );
+
+  // Pooled unit geometries shared across repeated trim/rooftop details to keep GPU memory minimal
+  const unitBoxGeo = track(new THREE.BoxGeometry(1, 1, 1));
+  const sharedWaterLegGeo = track(new THREE.CylinderGeometry(1.05, 1.35, 2.2, 8));
+  const sharedWaterBarrelGeo = track(new THREE.CylinderGeometry(1.3, 1.3, 2.5, 12));
+  const sharedWaterCapGeo = track(new THREE.ConeGeometry(1.45, 1.0, 12));
 
   const buildVariedNYCBuilding = (cfg: {
     x: number;
@@ -1080,10 +1138,8 @@ export function mountCityScene(
     const startY = cfg.withStorefront ? 4.6 : 0;
     const podiumBodyH = cfg.podiumH - startY;
 
-    const podium = new THREE.Mesh(
-      track(new THREE.BoxGeometry(cfg.w, podiumBodyH, cfg.d)),
-      cfg.mat,
-    );
+    const podium = new THREE.Mesh(unitBoxGeo, cfg.mat);
+    podium.scale.set(cfg.w, podiumBodyH, cfg.d);
     podium.position.set(cfg.x, startY + podiumBodyH * 0.5, cfg.z);
     podium.castShadow = true;
     podium.receiveShadow = true;
@@ -1094,10 +1150,8 @@ export function mountCityScene(
 
     if (cfg.faceAxis !== "z") {
       for (const pz of [cfg.z - cfg.d * 0.42, cfg.z, cfg.z + cfg.d * 0.42]) {
-        const pilaster = new THREE.Mesh(
-          track(new THREE.BoxGeometry(0.45, cfg.podiumH, 0.55)),
-          stoneTrimMat,
-        );
+        const pilaster = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+        pilaster.scale.set(0.45, cfg.podiumH, 0.55);
         pilaster.position.set(faceX, cfg.podiumH * 0.5, pz);
         pilaster.castShadow = true;
         scene.add(pilaster);
@@ -1106,36 +1160,28 @@ export function mountCityScene(
 
     if (cfg.withStorefront) {
       const storeMat = cfg.x < 0 ? storefrontMatA : storefrontMatB;
-      const store = new THREE.Mesh(
-        track(new THREE.BoxGeometry(cfg.w, 4.6, cfg.d)),
-        storeMat,
-      );
+      const store = new THREE.Mesh(unitBoxGeo, storeMat);
+      store.scale.set(cfg.w, 4.6, cfg.d);
       store.position.set(cfg.x, 2.3, cfg.z);
       store.receiveShadow = true;
       scene.add(store);
 
-      const corniceStone = new THREE.Mesh(
-        track(new THREE.BoxGeometry(cfg.w + 0.4, 0.35, cfg.d + 0.4)),
-        stoneTrimMat,
-      );
+      const corniceStone = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+      corniceStone.scale.set(cfg.w + 0.4, 0.35, cfg.d + 0.4);
       corniceStone.position.set(cfg.x, 4.65, cfg.z);
       scene.add(corniceStone);
 
       if (cfg.faceAxis !== "z") {
-        const awning = new THREE.Mesh(
-          track(new THREE.BoxGeometry(1.15, 0.22, cfg.d * 0.62)),
-          darkMetalTrimMat,
-        );
+        const awning = new THREE.Mesh(unitBoxGeo, darkMetalTrimMat);
+        awning.scale.set(1.15, 0.22, cfg.d * 0.62);
         awning.position.set(faceX + sideSign * 0.52, 3.95, cfg.z);
         awning.rotation.z = sideSign * -0.24;
         scene.add(awning);
       }
     }
 
-    const podiumCornice = new THREE.Mesh(
-      track(new THREE.BoxGeometry(cfg.w + 0.7, 0.65, cfg.d + 0.7)),
-      stoneTrimMat,
-    );
+    const podiumCornice = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+    podiumCornice.scale.set(cfg.w + 0.7, 0.65, cfg.d + 0.7);
     podiumCornice.position.set(cfg.x, cfg.podiumH + 0.32, cfg.z);
     scene.add(podiumCornice);
 
@@ -1144,19 +1190,15 @@ export function mountCityScene(
       const sw = cfg.w * 0.76;
       const sd = cfg.d * 0.78;
       const sx = cfg.x - sideSign * (cfg.w * 0.11);
-      const setback = new THREE.Mesh(
-        track(new THREE.BoxGeometry(sw, cfg.setbackH, sd)),
-        cfg.upperMat ?? cfg.mat,
-      );
+      const setback = new THREE.Mesh(unitBoxGeo, cfg.upperMat ?? cfg.mat);
+      setback.scale.set(sw, cfg.setbackH, sd);
       setback.position.set(sx, cfg.podiumH + cfg.setbackH * 0.5, cfg.z);
       setback.castShadow = true;
       setback.receiveShadow = true;
       scene.add(setback);
 
-      const crown = new THREE.Mesh(
-        track(new THREE.BoxGeometry(sw + 0.5, 0.65, sd + 0.5)),
-        stoneTrimMat,
-      );
+      const crown = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+      crown.scale.set(sw + 0.5, 0.65, sd + 0.5);
       crown.position.set(sx, cfg.podiumH + cfg.setbackH + 0.32, cfg.z);
       scene.add(crown);
       topH = cfg.podiumH + cfg.setbackH;
@@ -1164,47 +1206,32 @@ export function mountCityScene(
 
     if (cfg.withFireEscapeSide) {
       for (let fy = 7.5; fy < cfg.podiumH - 3.0; fy += 4.2) {
-        const grid = new THREE.Mesh(
-          track(new THREE.BoxGeometry(0.95, 0.14, cfg.d * 0.36)),
-          darkMetalTrimMat,
-        );
+        const grid = new THREE.Mesh(unitBoxGeo, darkMetalTrimMat);
+        grid.scale.set(0.95, 0.14, cfg.d * 0.36);
         grid.position.set(faceX + sideSign * 0.45, fy, cfg.z - cfg.d * 0.16);
         scene.add(grid);
-        const rail = new THREE.Mesh(
-          track(new THREE.BoxGeometry(0.06, 0.75, cfg.d * 0.36)),
-          darkMetalTrimMat,
-        );
+        const rail = new THREE.Mesh(unitBoxGeo, darkMetalTrimMat);
+        rail.scale.set(0.06, 0.75, cfg.d * 0.36);
         rail.position.set(faceX + sideSign * 0.9, fy + 0.42, cfg.z - cfg.d * 0.16);
         scene.add(rail);
       }
     } else if (cfg.withBalconies) {
       for (let by = 9.5; by < cfg.podiumH - 4.0; by += 5.4) {
-        const slab = new THREE.Mesh(
-          track(new THREE.BoxGeometry(0.85, 0.14, 3.2)),
-          stoneTrimMat,
-        );
+        const slab = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+        slab.scale.set(0.85, 0.14, 3.2);
         slab.position.set(faceX + sideSign * 0.4, by, cfg.z + cfg.d * 0.2);
         scene.add(slab);
       }
     }
 
     if (cfg.withWaterTower) {
-      const legs = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(1.05, 1.35, 2.2, 8)),
-        darkMetalTrimMat,
-      );
+      const legs = new THREE.Mesh(sharedWaterLegGeo, darkMetalTrimMat);
       legs.position.set(cfg.x, topH + 1.4, cfg.z);
       scene.add(legs);
-      const barrel = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(1.3, 1.3, 2.5, 14)),
-        track(new THREE.MeshStandardMaterial({ color: 0x3b2f2a, roughness: 0.86 })),
-      );
+      const barrel = new THREE.Mesh(sharedWaterBarrelGeo, waterTowerWoodMat);
       barrel.position.set(cfg.x, topH + 3.6, cfg.z);
       scene.add(barrel);
-      const cap = new THREE.Mesh(
-        track(new THREE.ConeGeometry(1.45, 1.0, 14)),
-        darkMetalTrimMat,
-      );
+      const cap = new THREE.Mesh(sharedWaterCapGeo, darkMetalTrimMat);
       cap.position.set(cfg.x, topH + 5.3, cfg.z);
       scene.add(cap);
     }
@@ -1273,48 +1300,172 @@ export function mountCityScene(
     mat: limestoneAshlarMat, faceAxis: "z",
   });
 
-  // Dense Tall Midground & Far Skyscrapers Giving Authentic NYC Scale Without Hiding River Vista
+  // Dense Multi-Tiered 3D Manhattan Skyline (0 MB VRAM GLSL towers + Art-Deco crown spires across the river!)
   const beaconRedMat = track(new THREE.MeshBasicMaterial({ color: 0xd94848 }));
-  const deepTowerSpecs = [
-    { x: -39, z: 6, w: 17, h: 58, d: 18, mat: glassCurtainMat },
-    { x: 39, z: -4, w: 17, h: 64, d: 18, mat: limestoneAshlarMat },
-    { x: -42, z: -36, w: 18, h: 72, d: 18, mat: glassCurtainMat },
-    { x: 43, z: -32, w: 18, h: 66, d: 18, mat: glassCurtainMat },
+  const warmCrownMat = track(new THREE.MeshBasicMaterial({ color: 0xf0c47a }));
+  const coolCrownMat = track(new THREE.MeshBasicMaterial({ color: 0x9ec0f4 }));
+  const sharedSpireGeo = track(new THREE.CylinderGeometry(0.09, 0.36, 1, 8));
+  const sharedBeaconGeo = track(new THREE.SphereGeometry(0.32, 8, 8));
+
+  const shaderGlassWarm = track(
+    createSkylineTowerMaterial({
+      seed: 11.4,
+      baseColor: [0.095, 0.125, 0.19],
+      colsPerUnit: 0.62,
+      rowsPerUnit: 0.34,
+      litRatio: 0.34,
+      warmBias: 0.68,
+    }),
+  );
+  const shaderGlassCool = track(
+    createSkylineTowerMaterial({
+      seed: 27.8,
+      baseColor: [0.06, 0.1, 0.175],
+      colsPerUnit: 0.68,
+      rowsPerUnit: 0.36,
+      litRatio: 0.3,
+      warmBias: 0.42,
+    }),
+  );
+  const shaderLimestoneArtDeco = track(
+    createSkylineTowerMaterial({
+      seed: 43.2,
+      baseColor: [0.165, 0.175, 0.215],
+      colsPerUnit: 0.48,
+      rowsPerUnit: 0.29,
+      litRatio: 0.28,
+      warmBias: 0.78,
+    }),
+  );
+  const shaderBronzeTower = track(
+    createSkylineTowerMaterial({
+      seed: 61.9,
+      baseColor: [0.075, 0.082, 0.115],
+      colsPerUnit: 0.58,
+      rowsPerUnit: 0.33,
+      litRatio: 0.32,
+      warmBias: 0.64,
+    }),
+  );
+
+  // Midground bridge-anchoring blocks + continuous far-shore Manhattan financial skyline wall
+  const skylineTowers: Array<{
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+    mat: THREE.Material;
+    crown?: "artdeco" | "chrysler" | "modern" | "terrace";
+  }> = [
+    // Midground flanking canyon towers
+    { x: -39, z: 6, w: 17, h: 58, d: 18, mat: glassCurtainMat, crown: "modern" },
+    { x: 39, z: -4, w: 17, h: 64, d: 18, mat: limestoneAshlarMat, crown: "terrace" },
+    { x: -42, z: -36, w: 18, h: 72, d: 18, mat: glassCurtainMat, crown: "modern" },
+    { x: 43, z: -32, w: 18, h: 66, d: 18, mat: glassCurtainMat, crown: "terrace" },
     { x: -48, z: -86, w: 18, h: 60, d: 18, mat: glassCurtainMat },
-    { x: -64, z: -124, w: 18, h: 74, d: 18, mat: glassCurtainMat },
     { x: -40, z: -116, w: 14, h: 52, d: 14, mat: slateBrickMat },
-    { x: -90, z: -146, w: 20, h: 84, d: 20, mat: glassCurtainMat },
-    { x: 94, z: -148, w: 20, h: 80, d: 20, mat: glassCurtainMat },
+    // Far-shore waterfront row (z = -208..-224) grounding both sides of the river channel
+    { x: -138, z: -214, w: 22, h: 56, d: 20, mat: shaderBronzeTower, crown: "terrace" },
+    { x: -112, z: -210, w: 24, h: 68, d: 20, mat: shaderGlassCool, crown: "modern" },
+    { x: -86, z: -212, w: 22, h: 78, d: 20, mat: shaderGlassWarm, crown: "artdeco" },
+    { x: -62, z: -214, w: 20, h: 58, d: 18, mat: shaderLimestoneArtDeco, crown: "terrace" },
+    { x: -38, z: -210, w: 22, h: 72, d: 18, mat: shaderGlassCool, crown: "modern" },
+    { x: -15, z: -216, w: 20, h: 64, d: 18, mat: shaderGlassWarm, crown: "terrace" },
+    { x: 10, z: -214, w: 19, h: 54, d: 18, mat: shaderBronzeTower },
+    { x: 32, z: -212, w: 21, h: 66, d: 18, mat: shaderGlassCool, crown: "modern" },
+    { x: 56, z: -210, w: 22, h: 74, d: 20, mat: shaderLimestoneArtDeco, crown: "terrace" },
+    { x: 82, z: -214, w: 24, h: 68, d: 20, mat: shaderGlassWarm, crown: "modern" },
+    { x: 108, z: -212, w: 22, h: 58, d: 20, mat: shaderBronzeTower, crown: "terrace" },
+    { x: 134, z: -218, w: 24, h: 52, d: 20, mat: shaderGlassCool },
+    // Deep Manhattan supertall spine & iconic crowns behind waterfront row (z = -238..-274)
+    { x: -124, z: -244, w: 22, h: 86, d: 22, mat: shaderGlassWarm, crown: "modern" },
+    { x: -96, z: -242, w: 24, h: 98, d: 22, mat: shaderBronzeTower, crown: "artdeco" },
+    { x: -68, z: -248, w: 22, h: 90, d: 22, mat: shaderGlassCool, crown: "modern" },
+    { x: -46, z: -238, w: 21, h: 108, d: 20, mat: shaderLimestoneArtDeco, crown: "artdeco" },
+    { x: -22, z: -252, w: 22, h: 94, d: 20, mat: shaderGlassWarm, crown: "modern" },
+    { x: 2, z: -244, w: 20, h: 82, d: 20, mat: shaderGlassCool, crown: "terrace" },
+    { x: 36, z: -234, w: 21, h: 104, d: 20, mat: shaderLimestoneArtDeco, crown: "chrysler" },
+    { x: 64, z: -248, w: 24, h: 96, d: 22, mat: shaderBronzeTower, crown: "artdeco" },
+    { x: 92, z: -242, w: 22, h: 88, d: 22, mat: shaderGlassCool, crown: "modern" },
+    { x: 122, z: -250, w: 24, h: 82, d: 22, mat: shaderGlassWarm, crown: "terrace" },
   ];
-  for (const spec of deepTowerSpecs) {
-    const tower = new THREE.Mesh(
-      track(new THREE.BoxGeometry(spec.w, spec.h, spec.d)),
-      spec.mat,
-    );
+
+  for (const spec of skylineTowers) {
+    const tower = new THREE.Mesh(unitBoxGeo, spec.mat);
+    tower.scale.set(spec.w, spec.h, spec.d);
     tower.position.set(spec.x, spec.h * 0.5, spec.z);
     scene.add(tower);
 
-    if (spec.h >= 60) {
-      const cap = new THREE.Mesh(
-        track(new THREE.BoxGeometry(spec.w * 0.65, 9, spec.d * 0.65)),
-        stoneTrimMat,
-      );
-      cap.position.set(spec.x, spec.h + 4.5, spec.z);
-      scene.add(cap);
-
-      const spire = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.08, 0.25, 11, 6)),
-        darkMetalTrimMat,
-      );
-      spire.position.set(spec.x, spec.h + 14.5, spec.z);
+    if (spec.crown === "artdeco") {
+      // Three-stepped Art-Deco crown tiers with spire & beacon
+      let cy = spec.h;
+      for (const [f, th, lit] of [
+        [0.72, 10, false],
+        [0.48, 8, true],
+        [0.28, 7, false],
+      ] as const) {
+        const tier = new THREE.Mesh(unitBoxGeo, lit ? coolCrownMat : spec.mat);
+        tier.scale.set(spec.w * f, th, spec.d * f);
+        tier.position.set(spec.x, cy + th * 0.5, spec.z);
+        scene.add(tier);
+        cy += th;
+      }
+      const spire = new THREE.Mesh(sharedSpireGeo, coolCrownMat);
+      spire.scale.set(1, 16, 1);
+      spire.position.set(spec.x, cy + 8, spec.z);
       scene.add(spire);
-
-      const beacon = new THREE.Mesh(
-        track(new THREE.SphereGeometry(0.28, 8, 8)),
-        beaconRedMat,
-      );
-      beacon.position.set(spec.x, spec.h + 20.0, spec.z);
+      const beacon = new THREE.Mesh(sharedBeaconGeo, beaconRedMat);
+      beacon.position.set(spec.x, cy + 16.2, spec.z);
       scene.add(beacon);
+    } else if (spec.crown === "chrysler") {
+      // Layered illuminated crescent arches tapering into a crisp silver spire
+      let cy = spec.h;
+      for (const [f, th] of [
+        [0.76, 6],
+        [0.58, 6],
+        [0.42, 5],
+        [0.26, 5],
+      ] as const) {
+        const tier = new THREE.Mesh(unitBoxGeo, spec.mat);
+        tier.scale.set(spec.w * f, th, spec.d * f);
+        tier.position.set(spec.x, cy + th * 0.5, spec.z);
+        scene.add(tier);
+        const rim = new THREE.Mesh(unitBoxGeo, warmCrownMat);
+        rim.scale.set(spec.w * f + 0.3, 0.55, spec.d * f + 0.3);
+        rim.position.set(spec.x, cy + th - 0.3, spec.z);
+        scene.add(rim);
+        cy += th;
+      }
+      const spire = new THREE.Mesh(sharedSpireGeo, warmCrownMat);
+      spire.scale.set(1, 18, 1);
+      spire.position.set(spec.x, cy + 9, spec.z);
+      scene.add(spire);
+      const beacon = new THREE.Mesh(sharedBeaconGeo, beaconRedMat);
+      beacon.position.set(spec.x, cy + 18.2, spec.z);
+      scene.add(beacon);
+    } else if (spec.crown === "modern") {
+      // Crown glass parapet box + glowing rooftop architectural light collar + beacon
+      const crownBox = new THREE.Mesh(unitBoxGeo, spec.mat);
+      crownBox.scale.set(spec.w * 0.84, 7.5, spec.d * 0.84);
+      crownBox.position.set(spec.x, spec.h + 3.75, spec.z);
+      scene.add(crownBox);
+      const collar = new THREE.Mesh(unitBoxGeo, coolCrownMat);
+      collar.scale.set(spec.w * 0.86, 0.65, spec.d * 0.86);
+      collar.position.set(spec.x, spec.h + 7.4, spec.z);
+      scene.add(collar);
+      const spire = new THREE.Mesh(sharedSpireGeo, darkMetalTrimMat);
+      spire.scale.set(1, 11, 1);
+      spire.position.set(spec.x, spec.h + 13, spec.z);
+      scene.add(spire);
+      const beacon = new THREE.Mesh(sharedBeaconGeo, beaconRedMat);
+      beacon.position.set(spec.x, spec.h + 18.6, spec.z);
+      scene.add(beacon);
+    } else if (spec.crown === "terrace") {
+      const cap = new THREE.Mesh(unitBoxGeo, stoneTrimMat);
+      cap.scale.set(spec.w * 0.72, 6, spec.d * 0.72);
+      cap.position.set(spec.x, spec.h + 3, spec.z);
+      scene.add(cap);
     }
   }
 
@@ -1442,6 +1593,15 @@ export function mountCityScene(
 
   const renderFrame = (timeMs: number) => {
     const sec = timeMs * 0.001;
+    skyMat.uniforms.uTime.value = sec;
+    riverMat.uniforms.uTime.value = sec;
+
+    for (const bc of bridgeCarGlints) {
+      const u = ((bc.offset + sec * bc.speed) % 1 + 1) % 1;
+      const tPos = bc.dir > 0 ? u : 1 - u;
+      bc.mesh.position.x = -114 + tPos * 124;
+    }
+
     smoothedProgress += (progress - smoothedProgress) * 0.32;
     const t = clamp01(smoothedProgress);
 
@@ -1555,7 +1715,15 @@ export function mountCityScene(
   window.addEventListener("resize", handleResize);
 
   handleResize();
-  rafId = window.requestAnimationFrame(tick);
+  rafId = window.requestAnimationFrame((now) => {
+    if (isDisposed) return;
+    if (!isReadyNotified) {
+      isReadyNotified = true;
+      renderFrame(now);
+      options.onReady?.();
+    }
+    tick(now);
+  });
 
   return {
     setProgress: (nextProgress: number) => {
