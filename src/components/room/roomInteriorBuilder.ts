@@ -34,6 +34,8 @@ export type RoomInteriorOptions = {
 
 export type RoomInteriorHandle = {
   group: THREE.Group;
+  computerTargets: THREE.Object3D[];
+  setComputerHighlight: (active: boolean) => void;
   update: (sec: number) => void;
 };
 
@@ -584,6 +586,10 @@ export function buildCozyStudioInterior(
 
   return {
     group: roomGroup,
+    computerTargets: workstation.computerTargets,
+    setComputerHighlight: (active: boolean) => {
+      workstation.monitorScreenMat.emissiveIntensity = active ? 1.05 : 0.78;
+    },
     update: (sec: number) => {
       pearlin.update(sec);
       bedWithCat.updateCat(sec);

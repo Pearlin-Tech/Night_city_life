@@ -5,14 +5,25 @@ import {
 } from "../city/cityShaders";
 import { buildCozyStudioInterior } from "./roomInteriorBuilder";
 
+export type StudioMode = "launch" | "guided" | "explore";
+
 export type RoomSceneOptions = {
   onReady?: () => void;
   onContextLost?: () => void;
+  onComputerFocusChange?: (focused: boolean) => void;
+  onInteractComputer?: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
 };
 
 export type RoomSceneHandle = {
+  setMode: (mode: StudioMode) => void;
   setProgress: (progress: number) => void;
   setActive: (active: boolean) => void;
+  setInputPaused: (paused: boolean) => void;
+  setTouchMove: (x: number, y: number) => void;
+  nudgeLook: (dx: number, dy: number) => void;
+  requestPointerLock: () => void;
+  releasePointerLock: () => void;
   dispose: () => void;
 };
 
@@ -26,8 +37,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Tailored animated GLSL night river outside the apartment's +X picture window (0 MB VRAM),
- * with wave surface normals & glittering bridge/skyscraper light reflections aligned along +X.
+ * Tailored animated GLSL night river outside the apartment's +X picture window (0 MB VRAM).
  */
 function createWindowRiverMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -118,24 +128,18 @@ type CameraKeyframe = {
 const ROOM_CAMERA_PATH: CameraKeyframe[] = [
   {
     t: 0.0,
-    pos: new THREE.Vector3(0.2, 1.56, 5.15),
-    target: new THREE.Vector3(-0.05, 1.28, -1.8),
-    fov: 46,
-  },
-  {
-    t: 0.2,
-    pos: new THREE.Vector3(0.18, 1.58, 3.55),
-    target: new THREE.Vector3(-0.1, 1.26, -1.9),
+    pos: new THREE.Vector3(0.2, 1.56, 3.85),
+    target: new THREE.Vector3(0.05, 1.24, -1.8),
     fov: 48,
   },
   {
-    t: 0.48,
-    pos: new THREE.Vector3(-0.18, 1.64, 2.32),
+    t: 0.3,
+    pos: new THREE.Vector3(-0.18, 1.64, 2.38),
     target: new THREE.Vector3(0.18, 1.24, -1.95),
     fov: 50,
   },
   {
-    t: 0.76,
+    t: 0.68,
     pos: new THREE.Vector3(0.16, 1.48, 1.56),
     target: new THREE.Vector3(1.15, 1.18, -1.35),
     fov: 46,
@@ -169,6 +173,53 @@ function evaluateRoomCamera(
   outPos.copy(last.pos);
   outTarget.copy(last.target);
   return last.fov;
+}
+
+type AABB2D = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+const ROOM_OBSTACLES: AABB2D[] = [
+  // Tall Walnut Bookcase
+  { minX: -4.2, maxX: -2.55, minZ: -4.2, maxZ: -3.55 },
+  // Queen Bed + Bedside Nightstand
+  { minX: -2.25, maxX: 0.45, minZ: -4.2, maxZ: -1.85 },
+  // Left-wall PlayStation 5 + TV Console
+  { minX: -4.2, maxX: -3.4, minZ: -2.7, maxZ: -0.78 },
+  // Workstation Desk + Seated Pearlin + Chair
+  { minX: 1.3, maxX: 3.16, minZ: -1.85, maxZ: 0.3 },
+  // Lounge Armchair + Tripod Lamp corner
+  { minX: 1.2, maxX: 3.16, minZ: 1.85, maxZ: 3.55 },
+];
+
+const PLAYER_EYE_Y = 1.56;
+const PLAYER_RADIUS = 0.34;
+const MONITOR_WORLD_POS = new THREE.Vector3(2.58, 1.06, -0.76);
+
+function resolveRoomCollision(x: number, z: number): [number, number] {
+  let nx = Math.min(2.72, Math.max(-3.65, x));
+  let nz = Math.min(3.65, Math.max(-3.65, z));
+
+  for (const box of ROOM_OBSTACLES) {
+    const closestX = Math.max(box.minX, Math.min(nx, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(nz, box.maxZ));
+    const dx = nx - closestX;
+    const dz = nz - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
+      const dist = Math.sqrt(distSq);
+      if (dist > 0.0001) {
+        const push = PLAYER_RADIUS - dist;
+        nx += (dx / dist) * push;
+        nz += (dz / dist) * push;
+      } else {
+        // Fallback push out along shallowest axis
+        const pushX = Math.abs(nx - box.minX) < Math.abs(box.maxX - nx)
+          ? box.minX - PLAYER_RADIUS
+          : box.maxX + PLAYER_RADIUS;
+        nx = pushX;
+      }
+    }
+  }
+  return [nx, nz];
 }
 
 export function mountRoomPreviewScene(
@@ -220,10 +271,9 @@ export function mountRoomPreviewScene(
   scene.background = new THREE.Color(0x060b16);
   scene.fog = new THREE.FogExp2(0x091324, 0.0022);
 
-  const camera = new THREE.PerspectiveCamera(46, initialW / initialH, 0.1, 280);
+  const camera = new THREE.PerspectiveCamera(48, initialW / initialH, 0.1, 280);
   const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
-  // Exterior ambient sky + cool blue moonlight shafts through right window
   const hemiLight = new THREE.HemisphereLight(0x88aae0, 0x45362c, 1.35);
   scene.add(hemiLight);
 
@@ -242,7 +292,6 @@ export function mountRoomPreviewScene(
 
   // Exterior resolution-independent city skyline + live animated river (+X vista)
   const exteriorGroup = new THREE.Group();
-
   const skyMat = track(createNightSkyMaterial());
   const skyDome = new THREE.Mesh(
     track(new THREE.PlaneGeometry(320, 175)),
@@ -359,7 +408,6 @@ export function mountRoomPreviewScene(
   }
   scene.add(exteriorGroup);
 
-  // Mount shared cozy bedroom/workspace interior
   const interior = buildCozyStudioInterior(track, {
     maxAnisotropy: maxAniso,
     includeFrontFacadeWall: true,
@@ -367,77 +415,274 @@ export function mountRoomPreviewScene(
   });
   scene.add(interior.group);
 
-  const canUsePointerParallax =
-    typeof window !== "undefined" &&
-    window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Mode + First-Person Explore State (kept strictly out of React state)
+  let currentMode: StudioMode = "launch";
+  let inputPaused = false;
+  let progress = 0;
+  let smoothedProgress = 0;
+  let aspect = initialW / initialH;
+  let computerFocused = false;
 
-  let pointerTargetX = 0;
-  let pointerTargetY = 0;
-  let pointerCurrentX = 0;
-  let pointerCurrentY = 0;
+  // Player Explore rig centered nicely inside the studio facing desk/window/bed
+  let playerX = -0.35;
+  let playerZ = 2.05;
+  let playerYaw = -0.62; // slight diagonal right-forward toward bed + desk + skyline window
+  let playerPitch = -0.05;
+  let velX = 0;
+  let velZ = 0;
+  let touchMoveX = 0;
+  let touchMoveY = 0;
 
-  const onPointerMove = (e: PointerEvent) => {
-    if (!canUsePointerParallax || e.pointerType !== "mouse") return;
-    const rect = container.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    pointerTargetX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
-    pointerTargetY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+  const keysDown = new Set<string>();
+  let pointerLocked = false;
+
+  const raycaster = new THREE.Raycaster();
+  const centerNdc = new THREE.Vector2(0, 0);
+  const pointerNdc = new THREE.Vector2(0, 0);
+  const forwardVec = new THREE.Vector3();
+  const rightVec = new THREE.Vector3();
+  const toMonVec = new THREE.Vector3();
+  const euler = new THREE.Euler(0, 0, 0, "YXZ");
+
+  const setComputerFocus = (next: boolean) => {
+    if (next !== computerFocused) {
+      computerFocused = next;
+      interior.setComputerHighlight(next);
+      options.onComputerFocusChange?.(next);
+    }
   };
-  const onPointerLeave = () => {
-    pointerTargetX = 0;
-    pointerTargetY = 0;
+
+  const exitLock = () => {
+    if (document.pointerLockElement === renderer.domElement) {
+      document.exitPointerLock?.();
+    }
   };
-  if (canUsePointerParallax) {
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("blur", onPointerLeave);
-  }
+
+  const requestLock = () => {
+    if (
+      currentMode === "explore" &&
+      !inputPaused &&
+      document.pointerLockElement !== renderer.domElement &&
+      renderer.domElement.requestPointerLock
+    ) {
+      try {
+        const res = renderer.domElement.requestPointerLock() as unknown;
+        if (res && typeof (res as Promise<void>).catch === "function") {
+          (res as Promise<void>).catch(() => {});
+        }
+      } catch {
+        // Ignore if browser blocks automatic pointer lock outside click gesture
+      }
+    }
+  };
+
+  const onPointerLockChange = () => {
+    pointerLocked = document.pointerLockElement === renderer.domElement;
+    options.onPointerLockChange?.(pointerLocked);
+  };
+
+  const onMouseMove = (e: MouseEvent) => {
+    if (currentMode !== "explore" || inputPaused) return;
+    if (pointerLocked) {
+      playerYaw -= e.movementX * 0.0022;
+      playerPitch = Math.max(-0.8, Math.min(0.72, playerPitch - e.movementY * 0.002));
+      return;
+    }
+    // Also support soft hover picking while cursor is free in Explore mode
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (currentMode !== "explore" || inputPaused) return;
+    const code = e.code;
+    if (
+      code === "KeyW" ||
+      code === "KeyA" ||
+      code === "KeyS" ||
+      code === "KeyD" ||
+      code === "ArrowUp" ||
+      code === "ArrowDown" ||
+      code === "ArrowLeft" ||
+      code === "ArrowRight"
+    ) {
+      keysDown.add(code);
+      if (code.startsWith("Arrow")) e.preventDefault();
+    } else if (code === "KeyE" && computerFocused) {
+      e.preventDefault();
+      exitLock();
+      options.onInteractComputer?.();
+    }
+  };
+
+  const onKeyUp = (e: KeyboardEvent) => {
+    keysDown.delete(e.code);
+  };
+
+  const onWindowBlur = () => {
+    keysDown.clear();
+  };
+
+  const onCanvasClick = (e: MouseEvent) => {
+    if (inputPaused) return;
+    if (currentMode === "explore") {
+      if (pointerLocked) {
+        if (computerFocused) {
+          exitLock();
+          options.onInteractComputer?.();
+        }
+        return;
+      }
+      // If unlocked in Explore mode: check if clicking directly on the monitor screen first, else lock pointer
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        pointerNdc.set(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(interior.computerTargets, false);
+        if (hits.length > 0 && hits[0].distance <= 4.2) {
+          options.onInteractComputer?.();
+          return;
+        }
+      }
+      requestLock();
+    } else if (currentMode === "guided") {
+      // Allow direct click on computer monitor in guided mode too
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        pointerNdc.set(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1,
+        );
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(interior.computerTargets, false);
+        if (hits.length > 0) {
+          options.onInteractComputer?.();
+        }
+      }
+    }
+  };
+
+  document.addEventListener("pointerlockchange", onPointerLockChange);
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onWindowBlur);
+  renderer.domElement.addEventListener("click", onCanvasClick);
 
   let isDisposed = false;
   let active = true;
   let rafId = 0;
-  let progress = 0;
-  let smoothedProgress = 0;
-  let aspect = initialW / initialH;
+  let lastTimeMs = performance.now();
 
   const camPos = new THREE.Vector3();
   const camTarget = new THREE.Vector3();
 
   const renderFrame = (timeMs: number) => {
+    const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) * 0.001));
+    lastTimeMs = timeMs;
     const sec = timeMs * 0.001;
+
     skyMat.uniforms.uTime.value = sec;
     windowRiverMat.uniforms.uTime.value = sec;
 
-    smoothedProgress += (progress - smoothedProgress) * 0.28;
-    const t = clamp01(smoothedProgress);
+    if (currentMode === "explore") {
+      // First-person Explore camera — completely decoupled from scroll progress!
+      const exploreFov = aspect < 0.72 ? 62 : 52;
+      if (Math.abs(camera.fov - exploreFov) > 0.05) {
+        camera.fov = exploreFov;
+        camera.updateProjectionMatrix();
+      }
 
-    pointerCurrentX += (pointerTargetX - pointerCurrentX) * 0.05;
-    pointerCurrentY += (pointerTargetY - pointerCurrentY) * 0.05;
+      if (!inputPaused) {
+        let moveFwd = 0;
+        let moveRight = 0;
+        if (keysDown.has("KeyW") || keysDown.has("ArrowUp")) moveFwd += 1;
+        if (keysDown.has("KeyS") || keysDown.has("ArrowDown")) moveFwd -= 1;
+        if (keysDown.has("KeyD") || keysDown.has("ArrowRight")) moveRight += 1;
+        if (keysDown.has("KeyA") || keysDown.has("ArrowLeft")) moveRight -= 1;
 
-    let fov = evaluateRoomCamera(t, camPos, camTarget);
-    if (aspect < 0.72) {
-      fov += 15;
-      camPos.z += 0.75;
-      camPos.x -= 0.15;
-      camTarget.x += t * 0.45;
+        moveFwd += touchMoveY;
+        moveRight += touchMoveX;
+
+        const len = Math.hypot(moveFwd, moveRight);
+        if (len > 1) {
+          moveFwd /= len;
+          moveRight /= len;
+        }
+
+        const speed = 2.65;
+        forwardVec.set(-Math.sin(playerYaw), 0, -Math.cos(playerYaw));
+        rightVec.set(Math.cos(playerYaw), 0, -Math.sin(playerYaw));
+
+        const targetVx = (forwardVec.x * moveFwd + rightVec.x * moveRight) * speed;
+        const targetVz = (forwardVec.z * moveFwd + rightVec.z * moveRight) * speed;
+
+        const accel = 12 * dt;
+        velX += (targetVx - velX) * accel;
+        velZ += (targetVz - velZ) * accel;
+
+        const [resolvedX, resolvedZ] = resolveRoomCollision(
+          playerX + velX * dt,
+          playerZ + velZ * dt,
+        );
+        playerX = resolvedX;
+        playerZ = resolvedZ;
+      }
+
+      camera.position.set(playerX, PLAYER_EYE_Y, playerZ);
+      euler.set(playerPitch, playerYaw, 0, "YXZ");
+      camera.quaternion.setFromEuler(euler);
+
+      // Raycast strictly against the computer monitor + check comfortable desk proximity
+      const activeNdc = pointerLocked ? centerNdc : pointerNdc;
+      raycaster.setFromCamera(activeNdc, camera);
+      const hits = raycaster.intersectObjects(interior.computerTargets, false);
+      const hitTarget = hits.length > 0 && hits[0].distance <= 3.4;
+
+      toMonVec.subVectors(MONITOR_WORLD_POS, camera.position);
+      const flatDist = Math.hypot(toMonVec.x, toMonVec.z);
+      camera.getWorldDirection(forwardVec);
+      const facingDot = forwardVec.dot(toMonVec.normalize());
+      const nearComputer = flatDist <= 2.35 && facingDot >= 0.35;
+
+      setComputerFocus(hitTarget || nearComputer);
+    } else {
+      // "launch" or "guided" scroll camera
+      const targetProgress = currentMode === "launch" ? 0.32 : progress;
+      smoothedProgress += (targetProgress - smoothedProgress) * 0.24;
+      const t = clamp01(smoothedProgress);
+
+      let fov = evaluateRoomCamera(t, camPos, camTarget);
+      if (aspect < 0.72) {
+        fov += 14;
+        camPos.z += 0.65;
+        camTarget.x += t * 0.45;
+      }
+
+      if (Math.abs(camera.fov - fov) > 0.04) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+
+      camera.position.copy(camPos);
+      camera.lookAt(camTarget);
+
+      if (currentMode === "guided" && !inputPaused) {
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(interior.computerTargets, false);
+        setComputerFocus(hits.length > 0);
+      } else {
+        setComputerFocus(false);
+      }
     }
-
-    if (Math.abs(camera.fov - fov) > 0.04) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
-
-    const pxScale = canUsePointerParallax ? 0.14 : 0;
-    camera.position.set(
-      camPos.x + pointerCurrentX * pxScale,
-      camPos.y - pointerCurrentY * (pxScale * 0.35),
-      camPos.z,
-    );
-    camera.lookAt(
-      camTarget.x + (canUsePointerParallax ? pointerCurrentX * 0.12 : 0),
-      camTarget.y - (canUsePointerParallax ? pointerCurrentY * 0.06 : 0),
-      camTarget.z,
-    );
 
     interior.update(sec);
     renderer.render(scene, camera);
@@ -485,29 +730,70 @@ export function mountRoomPreviewScene(
   });
 
   return {
+    setMode: (nextMode: StudioMode) => {
+      currentMode = nextMode;
+      keysDown.clear();
+      velX = 0;
+      velZ = 0;
+      touchMoveX = 0;
+      touchMoveY = 0;
+      if (nextMode !== "explore") {
+        exitLock();
+      } else {
+        // Initialize explore player cleanly inside unobstructed rug space facing workspace/bed
+        playerX = -0.35;
+        playerZ = 2.05;
+        playerYaw = -0.62;
+        playerPitch = -0.05;
+      }
+    },
     setProgress: (p: number) => {
       progress = clamp01(p);
     },
     setActive: (nextActive: boolean) => {
       active = nextActive;
       if (active && !rafId && !isDisposed) {
+        lastTimeMs = performance.now();
         rafId = window.requestAnimationFrame(tick);
       } else if (!active && rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
     },
+    setInputPaused: (paused: boolean) => {
+      inputPaused = paused;
+      if (paused) {
+        keysDown.clear();
+        velX = 0;
+        velZ = 0;
+        exitLock();
+      }
+    },
+    setTouchMove: (x: number, y: number) => {
+      touchMoveX = Math.max(-1, Math.min(1, x));
+      touchMoveY = Math.max(-1, Math.min(1, y));
+    },
+    nudgeLook: (dx: number, dy: number) => {
+      if (currentMode !== "explore" || inputPaused) return;
+      playerYaw -= dx * 0.0045;
+      playerPitch = Math.max(-0.8, Math.min(0.72, playerPitch - dy * 0.004));
+    },
+    requestPointerLock: requestLock,
+    releasePointerLock: exitLock,
     dispose: () => {
       isDisposed = true;
+      exitLock();
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      document.removeEventListener("pointerlockchange", onPointerLockChange);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
+      renderer.domElement.removeEventListener("click", onCanvasClick);
       window.removeEventListener("resize", handleResize);
-      if (canUsePointerParallax) {
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("blur", onPointerLeave);
-      }
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       for (const item of disposables) {
         item.dispose();

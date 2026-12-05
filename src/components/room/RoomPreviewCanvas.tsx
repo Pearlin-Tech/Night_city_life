@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import type { RoomSceneHandle } from "./roomScene";
+import type { RoomSceneHandle, StudioMode } from "./roomScene";
 
 function canUseWebGL(): boolean {
   if (typeof window === "undefined") return false;
@@ -21,21 +21,57 @@ function canUseWebGL(): boolean {
 }
 
 export function RoomPreviewCanvas({
+  mode,
   progressRef,
+  inputPaused,
+  sceneHandleRef,
   onWebGLStateChange,
   onSceneReady,
+  onComputerFocusChange,
+  onInteractComputer,
+  onPointerLockChange,
 }: {
+  mode: StudioMode;
   progressRef: MutableRefObject<number>;
+  inputPaused: boolean;
+  sceneHandleRef: MutableRefObject<RoomSceneHandle | null>;
   onWebGLStateChange?: (active: boolean) => void;
   onSceneReady?: () => void;
+  onComputerFocusChange?: (focused: boolean) => void;
+  onInteractComputer?: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [disabled, setDisabled] = useState(() => !canUseWebGL());
 
+  const callbacksRef = useRef({
+    onWebGLStateChange,
+    onSceneReady,
+    onComputerFocusChange,
+    onInteractComputer,
+    onPointerLockChange,
+  });
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onWebGLStateChange,
+      onSceneReady,
+      onComputerFocusChange,
+      onInteractComputer,
+      onPointerLockChange,
+    };
+  }, [
+    onWebGLStateChange,
+    onSceneReady,
+    onComputerFocusChange,
+    onInteractComputer,
+    onPointerLockChange,
+  ]);
+
   useEffect(() => {
     if (disabled) {
-      onWebGLStateChange?.(false);
+      callbacksRef.current.onWebGLStateChange?.(false);
       return;
     }
     const host = hostRef.current;
@@ -67,30 +103,41 @@ export function RoomPreviewCanvas({
         onReady: () => {
           if (!disposed) {
             setReady(true);
-            onWebGLStateChange?.(true);
-            onSceneReady?.();
+            callbacksRef.current.onWebGLStateChange?.(true);
+            callbacksRef.current.onSceneReady?.();
           }
         },
         onContextLost: () => {
           if (!disposed) {
             setReady(false);
             setDisabled(true);
-            onWebGLStateChange?.(false);
+            callbacksRef.current.onWebGLStateChange?.(false);
           }
+        },
+        onComputerFocusChange: (focused) => {
+          if (!disposed) callbacksRef.current.onComputerFocusChange?.(focused);
+        },
+        onInteractComputer: () => {
+          if (!disposed) callbacksRef.current.onInteractComputer?.();
+        },
+        onPointerLockChange: (locked) => {
+          if (!disposed) callbacksRef.current.onPointerLockChange?.(locked);
         },
       });
 
       if (!sceneHandle) {
         if (!disposed) {
           setDisabled(true);
-          onWebGLStateChange?.(false);
+          callbacksRef.current.onWebGLStateChange?.(false);
         }
         return;
       }
 
+      sceneHandleRef.current = sceneHandle;
+      sceneHandle.setMode(mode);
+      sceneHandle.setInputPaused(inputPaused);
       syncRaf = window.requestAnimationFrame(syncLoop);
 
-      // Pause background WebGL rendering automatically via content-visibility & IntersectionObserver
       hostRef.current.addEventListener(
         "contentvisibilityautostatechange",
         onContentVisibilityChange,
@@ -121,8 +168,19 @@ export function RoomPreviewCanvas({
         onContentVisibilityChange,
       );
       sceneHandle?.dispose();
+      sceneHandleRef.current = null;
     };
-  }, [disabled, onSceneReady, onWebGLStateChange, progressRef]);
+    // Mount WebGL renderer strictly once per route lifetime
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled, progressRef, sceneHandleRef]);
+
+  useEffect(() => {
+    sceneHandleRef.current?.setMode(mode);
+  }, [mode, sceneHandleRef]);
+
+  useEffect(() => {
+    sceneHandleRef.current?.setInputPaused(inputPaused);
+  }, [inputPaused, sceneHandleRef]);
 
   if (disabled) return null;
 
@@ -131,6 +189,7 @@ export function RoomPreviewCanvas({
       ref={hostRef}
       className="city-webgl-layer room-webgl-layer"
       data-ready={ready ? "true" : "false"}
+      data-mode={mode}
       aria-hidden="true"
     />
   );

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Link from "next/link";
 import { OPENING_BEATS, SITE_META } from "@/data/site";
 import { ChapterHeader } from "./ChapterHeader";
 import { CitySceneWrapper } from "./CitySceneWrapper";
@@ -175,9 +176,10 @@ export function OpeningSequence() {
 
       gsap.set(scrollCue, { opacity: 1, y: 0 });
       gsap.set(
-        [whoAmI, imPearlin, positioning, windowCopy, roomWelcome, ...skillEls],
+        [whoAmI, imPearlin, positioning, windowCopy, ...skillEls],
         { opacity: 0, y: 18 },
       );
+      gsap.set(roomWelcome, { autoAlpha: 0, y: 18 });
       gsap.set(
         [
           identityScrim,
@@ -340,7 +342,7 @@ export function OpeningSequence() {
         )
         .to(
           roomWelcome,
-          { opacity: 1, y: 0, duration: 0.95, ease: "power2.out" },
+          { autoAlpha: 1, y: 0, duration: 0.95, ease: "power2.out" },
           18.1,
         )
         .to(curtain, { opacity: 1, duration: 0.65, ease: "power1.inOut" }, 19.35)
@@ -545,11 +547,20 @@ export function OpeningSequence() {
             <div
               ref={roomWelcomeRef}
               className="opening-beat opening-beat--arrival"
+              style={{ visibility: "hidden" }}
             >
               <div className="opening-center-wrap">
                 <p className="room-welcome-title">
                   {SITE_META.roomWelcomeHeading}
                 </p>
+                <div className="opening-arrival-actions">
+                  <Link href="/room" className="room-btn room-btn--primary">
+                    Enter Studio &amp; Explore
+                  </Link>
+                  <Link href="/room#room-overview" className="room-btn room-btn--secondary">
+                    View Projects
+                  </Link>
+                </div>
               </div>
             </div>
 
@@ -700,6 +711,14 @@ export function OpeningSequence() {
                   <p className="room-welcome-title">
                     {SITE_META.roomWelcomeHeading}
                   </p>
+                  <div className="opening-arrival-actions">
+                    <Link href="/room" className="room-btn room-btn--primary">
+                      Enter Studio &amp; Explore
+                    </Link>
+                    <Link href="/room#room-overview" className="room-btn room-btn--secondary">
+                      View Projects
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

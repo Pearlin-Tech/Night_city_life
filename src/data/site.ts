@@ -1,3 +1,52 @@
+export type VerifiedProject = {
+  slug: string;
+  title: string;
+  role: string;
+  summary: string;
+  statusNote: string;
+  repoUrl?: string;
+  demoUrl?: string;
+};
+
+export const VERIFIED_PROJECTS: readonly VerifiedProject[] = [
+  {
+    slug: "cropdoctor",
+    title: "CropDoctor",
+    role: "Core product frontend & UI workflows",
+    summary:
+      "Agricultural diagnostic web interface; Pearlin built the core product experience while teammates handled the landing page and settings menu.",
+    statusNote: "Public GitHub repository & live demo available.",
+    repoUrl: "https://github.com/Pearlin-Tech/CROPOCTOR",
+    demoUrl: "https://cropoctor.vercel.app/",
+  },
+  {
+    slug: "cosplaybook-ai",
+    title: "CosplayBook AI",
+    role: "Sole developer & UI builder",
+    summary:
+      "Custom apparel storefront built end-to-end by Pearlin featuring customer, vendor, and admin workflows.",
+    statusNote:
+      "Public GitHub repository & Netlify deployment available (review demo/sample flows directly).",
+    repoUrl: "https://github.com/Pearlin-Tech/CosplayBook-Ai",
+    demoUrl: "https://cosplaybook-ai.netlify.app/",
+  },
+  {
+    slug: "dharawatch",
+    title: "DharaWatch",
+    role: "Team contributor — UI & core frontend views",
+    summary:
+      "Collaborative web project where Pearlin implemented the UI and majority of frontend screens, while comparison and AI features were built by collaborators.",
+    statusNote: "Repository and deployment URLs pending final confirmation.",
+  },
+] as const;
+
+export const STUDIO_SLICE_META = {
+  projectTitle: "Night City Life",
+  tagline: "A city after hours. A studio full of stories.",
+  summary:
+    "Standalone studio slice for Night City Life featuring guided cinematic tour and bounded first-person Explore mode.",
+} as const;
+
 export type OpeningBeat = {
   id: string;
   index: string;

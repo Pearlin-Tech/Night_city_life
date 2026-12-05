@@ -737,7 +737,12 @@ export function buildWorkstationAndCamera(
   track: TrackFn,
   oakMat: THREE.Material,
   monitorUITex: THREE.Texture,
-): { group: THREE.Group; deskLampLight: THREE.SpotLight } {
+): {
+  group: THREE.Group;
+  deskLampLight: THREE.SpotLight;
+  computerTargets: THREE.Object3D[];
+  monitorScreenMat: THREE.MeshStandardMaterial;
+} {
   const group = new THREE.Group();
 
   const metalBlackMat = track(
@@ -860,17 +865,18 @@ export function buildWorkstationAndCamera(
   monChassis.castShadow = true;
   monGroup.add(monChassis);
 
+  const monScreenMat = track(
+    new THREE.MeshStandardMaterial({
+      map: monitorUITex,
+      emissiveMap: monitorUITex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.78,
+      roughness: 0.2,
+    }),
+  );
   const monScreen = new THREE.Mesh(
     track(new THREE.PlaneGeometry(0.64, 0.36)),
-    track(
-      new THREE.MeshStandardMaterial({
-        map: monitorUITex,
-        emissiveMap: monitorUITex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.78,
-        roughness: 0.2,
-      }),
-    ),
+    monScreenMat,
   );
   monScreen.position.set(0, 0.31, 0.016);
   monGroup.add(monScreen);
@@ -1070,7 +1076,12 @@ export function buildWorkstationAndCamera(
   group.add(deskLampLight);
   group.add(deskLampLight.target);
 
-  return { group, deskLampLight };
+  return {
+    group,
+    deskLampLight,
+    computerTargets: [monChassis, monScreen],
+    monitorScreenMat: monScreenMat,
+  };
 }
 
 /**

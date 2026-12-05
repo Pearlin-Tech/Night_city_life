@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RoomPreviewSequence } from "@/components/room/RoomPreviewSequence";
+import { STUDIO_SLICE_META, VERIFIED_PROJECTS } from "@/data/site";
 
 export const metadata: Metadata = {
-  title: "Studio Room Preview — Pearlin Dadhania",
-  description:
-    "Standalone scroll-driven 3D room preview for Pearlin Dadhania’s cozy apartment workspace, built and profiled independently before full city integration.",
+  title: `${STUDIO_SLICE_META.projectTitle} — Studio Exploration Slice`,
+  description: STUDIO_SLICE_META.summary,
 };
 
 export default function RoomPreviewPage() {
@@ -21,32 +21,68 @@ export default function RoomPreviewPage() {
       >
         <div className="intro-overview__inner">
           <div>
-            <p className="intro-overview__kicker">Isolated Room Review</p>
+            <p className="intro-overview__kicker">Direct Project Access</p>
             <h2 id="room-overview-heading" className="intro-overview__heading">
-              Studio Workspace &amp; Scroll Camera Preview
+              Studio Workspace &amp; Verified Projects
             </h2>
             <p className="intro-overview__body">
-              This route renders the rebuilt room interior in isolation from the
-              city blocks so memory footprint, practical vs. city-blue lighting
-              balance, character likeness, and asset craft can be verified cleanly
-              before final scene integration.
+              Switch between Guided tour and bounded first-person Explore mode
+              above, or inspect Pearlin Dadhania’s confirmed projects directly
+              without needing WebGL or keyboard movement.
             </p>
+
+            <ul className="studio-projects-list studio-projects-list--page">
+              {VERIFIED_PROJECTS.map((project) => (
+                <li key={project.slug} className="studio-project-card">
+                  <div className="studio-project-card__head">
+                    <h3 className="studio-project-card__title">{project.title}</h3>
+                    <span className="studio-project-card__role">{project.role}</span>
+                  </div>
+                  <p className="studio-project-card__summary">{project.summary}</p>
+                  <p className="studio-project-card__status">{project.statusNote}</p>
+                  {(project.demoUrl || project.repoUrl) && (
+                    <div className="studio-project-card__links">
+                      {project.demoUrl && (
+                        <a
+                          href={project.demoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="profile-link"
+                        >
+                          Live Demo
+                        </a>
+                      )}
+                      {project.repoUrl && (
+                        <a
+                          href={project.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="profile-link"
+                        >
+                          GitHub Repository
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <aside className="intro-overview__meta" aria-label="Room components">
+          <aside className="intro-overview__meta" aria-label="Slice controls and scope">
             <div>
-              <p className="intro-overview__meta-label">Scene Architecture</p>
+              <p className="intro-overview__meta-label">Explore Controls</p>
               <p className="intro-overview__meta-value">
-                Single WebGLRenderer with capped DPR, resolution-independent GLSL
-                river &amp; Manhattan window vista, sculpted PS5 + TV station,
-                calico cat on draped bedding, mirrorless camera rig, and
-                Pearlin’s seated character likeness.
+                Desktop: W/A/S/D or Arrow keys to move, click the viewport to
+                toggle Pointer Lock look, Escape to release, and E or Click on the
+                monitor to inspect Projects. Mobile/touch: use the on-screen D-pad
+                and look pad.
               </p>
             </div>
 
             <div className="intro-overview__links">
               <Link href="/" className="profile-link">
-                Return to City Opening
+                City Opening
               </Link>
             </div>
           </aside>
