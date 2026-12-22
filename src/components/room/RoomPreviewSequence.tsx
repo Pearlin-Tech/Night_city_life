@@ -667,14 +667,18 @@ export function RoomPreviewSequence() {
                     className="explore-look-pad"
                     role="application"
                     aria-label="Drag to look around"
-                    onPointerDown={(e) => {
-                      lookDragRef.current = {
-                        active: true,
-                        x: e.clientX,
-                        y: e.clientY,
-                      };
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                    }}
+                      onPointerDown={(e) => {
+                        lookDragRef.current = {
+                          active: true,
+                          x: e.clientX,
+                          y: e.clientY,
+                        };
+                        try {
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                        } catch {
+                          // Synthetic pointer events may not carry an active browser pointerId
+                        }
+                      }}
                     onPointerMove={(e) => {
                       if (!lookDragRef.current.active) return;
                       const dx = e.clientX - lookDragRef.current.x;

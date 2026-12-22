@@ -14,3 +14,16 @@ yarn-error.log*
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+/node_modules
+.next/
+.vercel/
+build/
+.turbo/
+
+dist/
+*.log
+
+.env
+.env.*
+PROJECT_BRIEF.md

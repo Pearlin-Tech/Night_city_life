@@ -697,7 +697,7 @@ export function mountRoomPreviewScene(
         raycaster.setFromCamera(activeNdc, camera);
         const hits = raycaster.intersectObjects(interior.interactiveTargets, false);
         let picked: HotspotId | null =
-          hits.length > 0 && hits[0].distance <= 3.8
+          hits.length > 0 && hits[0].distance <= 4.4
             ? ((hits[0].object.userData.hotspotId as HotspotId | undefined) ?? null)
             : null;
 
@@ -854,6 +854,7 @@ export function mountRoomPreviewScene(
       tvPowerOn = !tvPowerOn;
       interior.setTvPower(tvPowerOn);
       options.onTvPowerChange?.(tvPowerOn);
+      return tvPowerOn;
     },
     petCat: () => {
       interior.petCat();
