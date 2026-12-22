@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/banner.svg" alt="Night City Life: a night skyline above the title and the tagline 'A city after hours. A studio full of stories.'" width="100%">
+  <img src="banner.svg" alt="Night City Life: a night skyline above the title and the tagline 'A city after hours. A studio full of stories.'" width="100%">
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://nightcitylife.vercel.app"><b>Live site</b></a> ·
-  <a href="docs/media/night-city-life-demo.mp4"><b>Watch the film</b></a> ·
+  <a href="night-city-life-demo.mp4"><b>Watch the film</b></a> ·
   <a href="#the-journey">The journey</a> ·
   <a href="#inside-the-studio">The studio</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
@@ -26,17 +26,17 @@
 </p>
 
 <p align="center">
-  <a href="docs/media/night-city-life-demo.mp4">
-    <img src="docs/media/night-city-life-preview.gif" alt="Animated preview: a camera glides down a night street, rises past lit skyscraper windows, and settles outside a warm studio window" width="720">
+  <a href="night-city-life-demo.mp4">
+    <img src="night-city-life-preview.gif" alt="Animated preview: a camera glides down a night street, rises past lit skyscraper windows, and settles outside a warm studio window" width="720">
   </a>
   <br>
-  <sub>Silent preview, sped up. <a href="docs/media/night-city-life-demo.mp4"><b>Watch the 60-second film with voiceover and captions</b></a>.</sub>
+  <sub>Silent preview, sped up. <a href="night-city-life-demo.mp4"><b>Watch the 60-second film with voiceover and captions</b></a>.</sub>
 </p>
 
 <!--
 INLINE VIDEO PLAYER (optional): GitHub only plays videos that it hosts itself.
 To get a player in place of the link above, edit this README on github.com, drag
-docs/media/night-city-life-demo.mp4 into the editor, and let GitHub insert its
+night-city-life-demo.mp4 into the editor, and let GitHub insert its
 own https://github.com/user-attachments/... link on a line by itself.
 -->
 
@@ -80,7 +80,7 @@ The opening is a single scroll-driven film. A GSAP master timeline moves one Thr
 It begins on a quiet street after dark. Windows glow, cars drift past, and a crosswalk leads the eye toward the skyline. A small *Scroll to explore* cue is the only instruction.
 
 <p align="center">
-  <img src="docs/media/01-the-street.jpg" alt="A night street seen from the road: a crosswalk, a double yellow line, two cars, street lamps and glowing skyscraper windows" width="860">
+  <img src="01-the-street.jpg" alt="A night street seen from the road: a crosswalk, a double yellow line, two cars, street lamps and glowing skyscraper windows" width="860">
 </p>
 
 ### Chapter 2 · Who am I?
@@ -88,7 +88,7 @@ It begins on a quiet street after dark. Windows glow, cars drift past, and a cro
 The camera rises between towers. The words *Who am I?* appear in the dark, then *I'm Pearlin.* followed by a one-line positioning: a product-minded frontend developer and UI/UX designer who turns user needs into thoughtful interfaces.
 
 <p align="center">
-  <img src="docs/media/02-who-am-i.jpg" alt="Dark skyscraper walls with the serif words 'I'm Pearlin.' centred on screen" width="860">
+  <img src="02-who-am-i.jpg" alt="Dark skyscraper walls with the serif words 'I'm Pearlin.' centred on screen" width="860">
 </p>
 
 ### Chapter 3 · Three ideas
@@ -96,7 +96,7 @@ The camera rises between towers. The words *Who am I?* appear in the dark, then 
 Three short statements follow, one at a time: **Product thinking** (*I start with the problem*), **UI/UX design** (*I make the experience clear*) and **Frontend development** (*I bring it to life in the browser*).
 
 <p align="center">
-  <img src="docs/media/03-product-thinking.jpg" alt="Faded city windows with the heading 'Product thinking' and the line 'I start with the problem'" width="860">
+  <img src="03-product-thinking.jpg" alt="Faded city windows with the heading 'Product thinking' and the line 'I start with the problem'" width="860">
 </p>
 
 ### Chapter 4 · The window
@@ -104,7 +104,7 @@ Three short statements follow, one at a time: **Product thinking** (*I start wit
 One window is warmer than the rest. The camera settles outside it, and a quiet caption appears: *One idea at a time. One experience made real.*
 
 <p align="center">
-  <img src="docs/media/04-the-window.jpg" alt="A lit studio window in a dark building, glowing warm against the blue night, with a bed, desk and monitor visible inside" width="860">
+  <img src="04-the-window.jpg" alt="A lit studio window in a dark building, glowing warm against the blue night, with a bed, desk and monitor visible inside" width="860">
 </p>
 
 ### Chapter 5 · Welcome
@@ -112,7 +112,7 @@ One window is warmer than the rest. The camera settles outside it, and a quiet c
 The camera steps inside. *Welcome to Pearlin's World* offers two choices: **Enter Studio & Explore** or **View Projects**.
 
 <p align="center">
-  <img src="docs/media/05-the-studio.jpg" alt="The studio at night: a bookshelf, a framed car illustration on the wall, a bedside lamp, and a seated character at a desk with a monitor beside a tall window" width="860">
+  <img src="05-the-studio.jpg" alt="The studio at night: a bookshelf, a framed car illustration on the wall, a bedside lamp, and a seated character at a desk with a monitor beside a tall window" width="860">
 </p>
 
 ### Chapter 6 · Discover
@@ -136,16 +136,16 @@ The standalone room lives at **`/room`**. Every interaction opens a clean HTML p
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/panel-projects.jpg" alt="The Workstation panel listing CropDoctor and CosplayBook AI with roles, summaries, tags and Live Demo and GitHub Repository buttons"></td>
-    <td width="50%"><img src="docs/media/panel-skills.jpg" alt="The Bookshelf panel listing confirmed skills in three groups: Frontend Development, UI/UX and Product Thinking, and Interactive 3D and Motion"></td>
+    <td width="50%"><img src="panel-projects.jpg" alt="The Workstation panel listing CropDoctor and CosplayBook AI with roles, summaries, tags and Live Demo and GitHub Repository buttons"></td>
+    <td width="50%"><img src="panel-skills.jpg" alt="The Bookshelf panel listing confirmed skills in three groups: Frontend Development, UI/UX and Product Thinking, and Interactive 3D and Motion"></td>
   </tr>
   <tr>
     <td align="center"><sub>Monitor → Projects</sub></td>
     <td align="center"><sub>Bookshelf → Skills</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/panel-photos.jpg" alt="The Camera panel showing the Photography Gallery with a 'No approved photography files added yet' empty state"></td>
-    <td width="50%"><img src="docs/media/panel-about.jpg" alt="The About panel with a short bio and links"></td>
+    <td width="50%"><img src="panel-photos.jpg" alt="The Camera panel showing the Photography Gallery with a 'No approved photography files added yet' empty state"></td>
+    <td width="50%"><img src="panel-about.jpg" alt="The About panel with a short bio and links"></td>
   </tr>
   <tr>
     <td align="center"><sub>Camera → Photography (empty state until photos are approved)</sub></td>
@@ -261,9 +261,8 @@ Night_city_life/
 │   └── data/
 │       └── site.ts               # Verified projects, skills, photography, bio
 ├── public/images/                # Reference images
-├── docs/
-│   ├── media/                    # Banner, film, GIF preview, screenshots
-│   └── PROJECT_BRIEF.md          # The original product and build brief
+├── banner.svg, *.jpg, *.gif, *.mp4   # README media
+├── PROJECT_BRIEF.md              # The original product and build brief
 ├── AGENTS.md
 └── package.json
 ```
@@ -308,7 +307,7 @@ The panels only show facts the author has confirmed.
 
 ## Status and roadmap
 
-The project is a work in progress. The build plan has five phases, summarised from [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md).
+The project is a work in progress. The build plan has five phases, summarised from [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md).
 
 | Phase | Goal | Status |
 |---|---|---|
