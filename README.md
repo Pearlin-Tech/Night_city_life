@@ -4,8 +4,17 @@ An interactive 3D story city that runs in the browser. At midnight, small gates 
 
 Walk a rain-lit, New York style avenue with your cat, enter twelve floors with twelve original stories, photograph hidden echoes and rise from rank E to S.
 
-![The boulevard (Blender render)](docs/boulevard.jpg)
-![Moon Noodle House, ground floor (Blender render)](docs/interior.jpg)
+![Night City Life gameplay](docs/preview.gif)
+
+**[Watch the full clip](docs/demo.mp4)** · all images below are captured from the running game.
+
+| | |
+|---|---|
+| ![Looking up the avenue](docs/boulevard.jpg)<br>The avenue | ![Street rift](docs/rift.jpg)<br>A rift on the street |
+| ![Moon Noodle House](docs/kitchen.jpg)<br>Moon Noodle House | ![Echo Lens view](docs/lens.jpg)<br>Through the Echo Lens |
+| ![Observatory](docs/observatory.jpg)<br>The observatory | ![Arcade](docs/arcade.jpg)<br>The arcade |
+
+![Dawn at the Great Gate](docs/dawn.jpg)
 
 ## Run it
 
