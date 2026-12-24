@@ -1,30 +1,18 @@
 {
-  "name": "portfolio",
+  "name": "night-city-life",
   "version": "1.0.0",
-  "description": "This is the source of truth for building Parlin’s portfolio in Antigravity. Work in small, reviewable stages. Keep this brief in the project root and read it before each stage so the story, personal facts, and technical constraints remain consistent.",
-  "main": "index.js",
+  "description": "Night City Life: The Lantern Hours, an interactive 3D story city built with Blender and Three.js.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "assets": "blender -b --factory-startup --python blender/build_city.py"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Pearlin-Tech/Portfolio.git"
-  },
-  "keywords": [],
   "author": "",
   "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/Pearlin-Tech/Portfolio/issues"
-  },
-  "homepage": "https://github.com/Pearlin-Tech/Portfolio#readme",
   "dependencies": {
-    "gh": "^2.8.9",
-    "gravitas": "^0.1.1",
-    "gsap": "^3.15.1",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
