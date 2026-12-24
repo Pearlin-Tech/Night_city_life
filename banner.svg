@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
+  <title id="t">Night City Life</title>
+  <desc id="d">A night skyline with softly twinkling windows above the title Night City Life and the tagline: A city after hours. A studio full of stories.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05081a"/>
+      <stop offset="0.65" stop-color="#101a3a"/>
+      <stop offset="1" stop-color="#2a2340"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6c36b" stop-opacity="0"/>
+      <stop offset="1" stop-color="#f6c36b" stop-opacity="0.28"/>
+    </linearGradient>
+    <style>
+      .b{fill:#0a0f24}.b2{fill:#0d1430}
+      .w{fill:#f6c36b}
+      .t1{animation:tw 4s ease-in-out infinite}
+      .t2{animation:tw 5.5s ease-in-out infinite 1.2s}
+      .t3{animation:tw 3.2s ease-in-out infinite 2.1s}
+      .t4{animation:tw 6.3s ease-in-out infinite .6s}
+      .star{fill:#cfd8ff;animation:st 5s ease-in-out infinite}
+      .s2{animation-delay:1.5s}.s3{animation-delay:3s}
+      @keyframes tw{0%,100%{opacity:.15}45%,60%{opacity:1}}
+      @keyframes st{0%,100%{opacity:.2}50%{opacity:.9}}
+      .title{font:700 76px 'DM Serif Display',Georgia,'Times New Roman',serif;fill:#f5f1e8;letter-spacing:1px}
+      .tag{font:500 22px Inter,'Segoe UI',Helvetica,Arial,sans-serif;fill:#f6c36b;letter-spacing:4px}
+      .sub{font:400 18px Inter,'Segoe UI',Helvetica,Arial,sans-serif;fill:#aab4d6}
+      .car{animation:drive 14s linear infinite}
+      @keyframes drive{from{transform:translateX(-120px)}to{transform:translateX(1400px)}}
+    </style>
+  </defs>
+  <rect width="1280" height="420" fill="url(#sky)"/>
+  <g>
+    <circle class="star" cx="90" cy="46" r="1.6"/><circle class="star s2" cx="240" cy="90" r="1.3"/>
+    <circle class="star s3" cx="420" cy="38" r="1.5"/><circle class="star" cx="610" cy="70" r="1.2"/>
+    <circle class="star s2" cx="820" cy="34" r="1.6"/><circle class="star s3" cx="1010" cy="84" r="1.3"/>
+    <circle class="star" cx="1190" cy="44" r="1.5"/><circle class="star s2" cx="1120" cy="120" r="1.1"/>
+  </g>
+  <rect y="250" width="1280" height="170" fill="url(#glow)"/>
+  <!-- far skyline -->
+  <g class="b2">
+    <rect x="20" y="250" width="70" height="170"/><rect x="100" y="215" width="60" height="205"/>
+    <rect x="230" y="235" width="80" height="185"/><rect x="420" y="205" width="70" height="215"/>
+    <rect x="600" y="240" width="90" height="180"/><rect x="760" y="210" width="64" height="210"/>
+    <rect x="930" y="230" width="80" height="190"/><rect x="1090" y="215" width="70" height="205"/>
+  </g>
+  <!-- near skyline -->
+  <g class="b">
+    <rect x="0" y="290" width="120" height="130"/><rect x="130" y="260" width="90" height="160"/>
+    <rect x="240" y="300" width="110" height="120"/><rect x="360" y="270" width="95" height="150"/>
+    <rect x="470" y="305" width="120" height="115"/><rect x="600" y="280" width="100" height="140"/>
+    <rect x="715" y="300" width="115" height="120"/><rect x="845" y="265" width="90" height="155"/>
+    <rect x="950" y="300" width="110" height="120"/><rect x="1075" y="275" width="100" height="145"/>
+    <rect x="1190" y="305" width="90" height="115"/>
+  </g>
+  <!-- windows -->
+  <g class="w">
+    <rect class="t1" x="145" y="280" width="8" height="10"/><rect class="t2" x="175" y="300" width="8" height="10"/>
+    <rect class="t3" x="375" y="290" width="8" height="10"/><rect class="t4" x="410" y="320" width="8" height="10"/>
+    <rect class="t2" x="620" y="300" width="8" height="10"/><rect class="t1" x="660" y="330" width="8" height="10"/>
+    <rect class="t4" x="860" y="285" width="8" height="10"/><rect class="t3" x="900" y="315" width="8" height="10"/>
+    <rect class="t1" x="1095" y="295" width="8" height="10"/><rect class="t2" x="1130" y="325" width="8" height="10"/>
+    <rect class="t3" x="260" y="325" width="8" height="10"/><rect class="t4" x="500" y="335" width="8" height="10"/>
+    <rect class="t1" x="735" y="330" width="8" height="10"/><rect class="t2" x="975" y="335" width="8" height="10"/>
+  </g>
+  <!-- road + car -->
+  <rect y="395" width="1280" height="25" fill="#070a18"/>
+  <g class="car"><rect x="0" y="397" width="46" height="10" rx="3" fill="#161d3a"/><rect x="40" y="400" width="6" height="4" fill="#ff5a4d"/></g>
+  <!-- text -->
+  <text x="640" y="150" text-anchor="middle" class="tag">AN INTERACTIVE 3D EXPERIENCE</text>
+  <text x="640" y="232" text-anchor="middle" class="title">Night City Life</text>
+  <text x="640" y="272" text-anchor="middle" class="sub">A city after hours. A studio full of stories.</text>
+</svg>
